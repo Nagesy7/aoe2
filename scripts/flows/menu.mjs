@@ -21,11 +21,11 @@ export default async function (argv) {
   const sec = await p.S(() => [...document.querySelectorAll('#pg-home .msec')].map(b => b.id + ':' + b.textContent.trim()));
   c(sec.length === 2 && /btn-raid/.test(sec[0]) && /btn-kibble/.test(sec[1]), `secondary row keeps Boss Raid + $KIBBLE network (${sec.join(', ')})`);
   if (shots) { await p.waitForTimeout(400); await shot(p, S_('main-844x390')); }
-  // Campaign -> clan select + scenarios; story campaign is honest 'Coming soon'
+  // Campaign -> clan select + story chapter 1 + tutorials + scenarios
   await p.press('#m-campaign'); let pg = await page(p); c(pg.page === 'setup' && pg.mode === 'campaign', `tap Campaign -> clan select (campaign) ${JSON.stringify(pg)}`);
   const camp = await p.S(() => ({ soon: document.querySelector('#pg-setup .mode[data-mode=campaign] .soon').textContent, cards: document.querySelectorAll('#civ-cards .civ-card').length, scen: [...document.querySelectorAll('#pg-setup .mode[data-mode=campaign] button')].filter(b => b.offsetParent).map(b => b.id) }));
-  c(/story campaign is coming/i.test(camp.soon) && /Tutorial missions 1–3 are open/.test(camp.soon) && /no missions yet/.test(camp.soon), `story campaign honestly 'coming', tutorials 1-3 open, no fake story missions ("${camp.soon.replace(/\s+/g, ' ')}")`);
-  c(camp.cards === 6 && camp.scen.join() === 'btn-tutone,btn-tuttwo,btn-tutthree,btn-sp,btn-raids,btn-headstart', `6 clan cards + existing scenarios ${camp.scen.join(', ')}`);
+  c(/The Pack Road/.test(camp.soon) && /Chapter 1 has 3 missions/.test(camp.soon) && /More chapters are planned/.test(camp.soon) && !/no missions yet/.test(camp.soon), `story campaign copy honest: Chapter 1 (3 missions) open, more planned ("${camp.soon.replace(/\s+/g, ' ')}")`);
+  c(camp.cards === 6 && camp.scen.join() === 'btn-storyone,btn-storytwo,btn-storythree,btn-tutone,btn-tuttwo,btn-tutthree,btn-sp,btn-raids,btn-headstart', `6 clan cards + existing scenarios ${camp.scen.join(', ')}`);
   await p.press('#civ-cards .civ-card[data-civ=kai]'); c(await p.inputValue('#menu #civ') === 'kai' && /Infantry/.test(await p.locator('#civ-info').innerText()), 'tap Kai Brindles card picks it, blurb shows its traits');
   if (shots) await shot(p, S_('campaign-844x390'));
   await p.press('#pg-setup .mback'); pg = await page(p); c(pg.page === 'home', 'Back -> main menu');

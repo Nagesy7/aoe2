@@ -5,9 +5,9 @@
 import { createWorld, addBuilding, spawnEnemy } from './sim.js';
 import { createStats } from './stats.js';
 export const TUT_KEY = 'inu-empires-tutorials';
-const alive = (w, ids) => w.units.filter(u => ids.includes(u.id) && !u.dead && u.hp > 0).length;
-const hall = w => w.buildings.some(b => b.owner === 'player' && b.type === 'town_center' && b.hp > 0);
-const clear = (w, x, y, n) => { w.resources = w.resources.filter(r => !(r.x >= x - 0.5 && r.x < x + n + 0.5 && r.y >= y - 0.5 && r.y < y + n + 0.5)); };
+export const alive = (w, ids) => w.units.filter(u => ids.includes(u.id) && !u.dead && u.hp > 0).length;
+export const hall = w => w.buildings.some(b => b.owner === 'player' && b.type === 'town_center' && b.hp > 0);
+export const clear = (w, x, y, n) => { w.resources = w.resources.filter(r => !(r.x >= x - 0.5 && r.x < x + n + 0.5 && r.y >= y - 0.5 && r.y < y + n + 0.5)); };
 export const MISSIONS = [
   { id: 1, title: 'Gather & Build', blurb: 'Collect food and wood, build a Kennel Hut, train Worker Pups.',
     setup() { return { world: createWorld({ enemy: false }), data: {} }; },
@@ -38,16 +38,18 @@ export const MISSIONS = [
 ];
 export const mission = id => MISSIONS.find(m => m.id === +id) || null;
 // start a mission: returns { world, state }; call state.update(world) after every step
-export function startMission(id) {
-  const m = mission(id); if (!m) return null; const { world, data } = m.setup(); world.tutorial = id;
+export function startMission(id) { const m = mission(id); return m ? runMission(m, { kind: 'tutorial', label: 'Tutorial ' + m.id + ' complete', save: secs => saveProgress(m.id, secs) }) : null; }
+// shared mission runner (tutorials and story missions): objectives, win / fail, banner, save on a win
+export function runMission(m, { kind = 'tutorial', label, save = () => {} } = {}) {
+  const { world, data } = m.setup(); world.tutorial = m.id;
   const stats = createStats(world), startIds = new Set(world.units.map(u => u.id)), startB = new Set(world.buildings.map(b => b.id));
-  const st = { id: m.id, m, data, stats, status: 'playing', reason: null, objectives: [],
+  const st = { id: m.id, kind, m, data, stats, status: 'playing', reason: null, objectives: [],
     huts: w => w.buildings.filter(b => b.owner === 'player' && b.type === 'house' && b.complete && !startB.has(b.id)).length,
     trainedOf: (w, t) => w.units.filter(u => u.owner === 'player' && !startIds.has(u.id) && (u.type === t || (t === 'militia' && u.type === 'blade_paw'))).length + (w.deaths || []).filter(d => d.owner === 'player' && !startIds.has(d.id) && d.type === t).length,
     hint() { const o = st.objectives.find(o => !o.done); return o ? o.hint : ''; },
     update(w) { if (st.status !== 'playing') return st.status; stats.observe(w); st.objectives = m.objectives(w, st);
       const won = m.win ? m.win(st.objectives) : st.objectives.every(o => o.done), why = !won && m.fail(w, st);
-      if (won) { st.status = 'won'; w.winner = 'player'; w.winTime = w.time; w.banner = { text: `Victory! Tutorial ${m.id} complete`, until: w.time + 9999 }; saveProgress(m.id, w.time); }
+      if (won) { st.status = 'won'; w.winner = 'player'; w.winTime = w.time; w.banner = { text: 'Victory! ' + label, until: w.time + 9999 }; save(w.time); }
       else if (why) { st.status = 'lost'; st.reason = why; w.winner = 'enemy'; w.winTime = w.time; w.banner = { text: `Defeat! ${why}`, until: w.time + 9999 }; }
       return st.status; } };
   st.objectives = m.objectives(world, st); return { world, state: st };

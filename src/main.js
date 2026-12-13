@@ -1,5 +1,6 @@
 import { mountPaidLinks } from './paidlinks.js';
 import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
+import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER } from './story.js';
 import { createStats } from './stats.js';
 import { DIFFICULTIES, applyDifficulty, stepWithDifficulty, scored, loadDifficulty, saveDifficulty } from './difficulty.js';
 import { mountMatchUi } from './matchui.js';
@@ -40,7 +41,7 @@ const loadPad = gp => (padP ||= import('./gamepad.js').then(m => { padMod = m; p
 addEventListener('gamepadconnected', e => { loadPad(e.gamepad).catch(err => console.warn('controller support unavailable', err)); });
 function padApi() {
   const own = o => o && o.owner === viewer();
-  return { inGame: () => !!world && !document.body.classList.contains('raid-open') && !matchUi.visible(),
+  return { inGame: () => !!world && !document.body.classList.contains('raid-open') && !matchUi.visible() && !briefOpen,
     move: (x, y) => { mouse = { x, y, inside: false }; pointerMove(ui, x, y); refreshGhost(); updateCursor(); },
     primaryDown, primaryUp: (x, y) => primaryUp(x, y, null), secondary,
     // A = select or command: with own units (or an own trainer) selected, a target that is not one of ours gets the context command
@@ -54,14 +55,14 @@ function padApi() {
     pan: (dx, dy) => { cam.x += dx / Z; cam.y += dy / Z; clampCamera(cam, canvas.width, canvas.height, world); },
     openCommands: () => { if (getComputedStyle(cmdTab).display !== 'none' && !document.body.classList.contains('cmd-open')) cmdTab.click(); },
     focusables: () => [...document.querySelectorAll('#commands button')].filter(b => !b.disabled && b.offsetParent),
-    menu: () => matchUi.visible() ? matchUi.nav : window.game.menu, el: id => $(id), homeEl: () => document.querySelector('#inu-home, [data-inu-home], .inu-home') };
+    menu: () => briefOpen ? matchUi.briefNav : matchUi.visible() ? matchUi.nav : window.game.menu, el: id => $(id), homeEl: () => document.querySelector('#inu-home, [data-inu-home], .inu-home') };
 }
 
 const loadAlive = () => aliveP ||= import('./alive.js').then(m => { alive = m.createAlive({ params, sfx: SFX, onChange: syncAlivePanel }); syncAlivePanel(); return alive; }).catch(e => { console.warn('alive layer unavailable', e); });
 window.BUILD_ID = document.querySelector('meta[name=build-id]')?.content || 'dev'; // stamped with the commit at deploy (scripts/ctl.mjs deploy)
 const $ = id => document.getElementById(id);
 let world = null, cam = { x: 0, y: 0 }, ui = createUi(), net = null, fog = null;
-let tut = null, mstats = null, diff = 'normal'; // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
+let tut = null, mstats = null, diff = 'normal', briefOpen = false; // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
 // single-player step: difficulty layer (vs computer only) -> sim step -> read-only stats / tutorial objectives
 const spStep = () => { stepWithDifficulty(world, diff, () => stepTick(world)); if (tut) tut.update(world); else mstats?.observe(world); };
 const keys = new Set(); addEventListener('blur', () => keys.clear());
@@ -229,7 +230,7 @@ const shopNudge = mountPaidLinks();
 const matchUi = mountMatchUi();
 // results buttons reload into a fresh match (one game loop per page); ?art is kept
 const reloadTo = q => { const a = params.get('art'), qs = [q, a != null ? 'art=' + a : ''].filter(Boolean).join('&'); location.href = location.pathname + (qs ? '?' + qs : ''); };
-const resultNote = () => tut ? (tut.status === 'won' ? 'Tutorial ' + tut.id + ' saved as complete.' : 'Tip: ' + (tut.reason || '') + ' Try again.') : window.game.aiMode && !world?.spectate ? 'Difficulty: ' + DIFFICULTIES[diff].name + (scored(diff) ? '' : ' (practice, not scored)') : '';
+const resultNote = () => tut ? (tut.status === 'won' ? (tut.kind === 'story' ? tut.m.outro + (storyMission(tut.id + 1) ? ' Mission ' + (tut.id + 1) + ' unlocked.' : '') : 'Tutorial ' + tut.id + ' saved as complete.') : 'Tip: ' + (tut.reason || '') + ' Try again.') : window.game.aiMode && !world?.spectate ? 'Difficulty: ' + DIFFICULTIES[diff].name + (scored(diff) ? '' : ' (practice, not scored)') : '';
 const bannerEl = $('banner'), hud = $('hud'), infoEl = $('info'), cmdEl = $('commands'), msgEl = $('msg'), netEl = $('net'), stallEl = $('stall'), desyncEl = $('desync');
 let lastCmd = '';
 const cmdTab = $('cmdtab'); cmdTab.addEventListener('click', () => { const o = document.body.classList.toggle('cmd-open'); cmdTab.setAttribute('aria-expanded', o); });
@@ -253,8 +254,8 @@ function updateHud() {
   const inLobby = ($('lobby').style.display !== 'none' && $('lobby').style.display !== '') || $('menu').style.display === 'flex';
   shopNudge.tick(world, { lobby: inLobby });
   matchUi.tut(tut); matchUi.results(world, { lobby: inLobby, summary: () => mstats.summary(world, viewer()), note: resultNote(),
-    tutorial: tut ? { id: tut.id, won: tut.status === 'won', next: mission(tut.id + 1) ? tut.id + 1 : null } : null,
-    onMenu: () => reloadTo(''), onRetry: () => reloadTo('tutorial=' + tut.id), onNext: () => reloadTo('tutorial=' + (tut.id + 1)) });
+    tutorial: tut ? { id: tut.id, kind: tut.kind, won: tut.status === 'won', next: (tut.kind === 'story' ? storyMission(tut.id + 1) : mission(tut.id + 1)) ? tut.id + 1 : null } : null,
+    onMenu: () => reloadTo(''), onRetry: () => reloadTo((tut.kind === 'story' ? 'story=' : 'tutorial=') + tut.id), onNext: () => reloadTo((tut.kind === 'story' ? 'story=' : 'tutorial=') + (tut.id + 1)) });
   msgEl.textContent = world.message ? breedText(world.message.text) : ''; msgEl.style.display = world.message ? 'block' : 'none';
   const info = selectionInfo(world);
   infoEl.style.display = info ? 'block' : 'none';
@@ -307,10 +308,11 @@ function updateHud() {
 }
 
 // ---- game start ----
-function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai = null, sp = null, tutorial = null } = {}) {
+function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai = null, sp = null, tutorial = null, story = null } = {}) {
   // sp: a Campaign scenario picked on the title menu ({ raids, scenario, civ }); without it the URL params decide (legacy ?enemy= / ?raids= / ?scenario=)
-  tut = null; diff = 'normal'; let tutWorld = null;
-  if (tutorial && mission(tutorial)) { const t = startMission(tutorial); tut = t.state; tutWorld = t.world; sp = { civ: sp?.civ || $('civ').value }; }
+  tut = null; diff = 'normal'; let tutWorld = null; briefOpen = false;
+  const t0 = tutorial && mission(tutorial) ? startMission(tutorial) : story && storyMission(story) ? startStory(story) : null; // story: null while still locked
+  if (t0) { tut = t0.state; tutWorld = t0.world; sp = { civ: sp?.civ || $('civ').value }; }
   world = tut ? tutWorld : mp || ai ? createWorld({ mp: true, seed }) : sp ? createWorld({ enemy: true, raids: !!sp.raids, scenario: sp.scenario || null }) : createWorld({ enemy: params.get('enemy') !== '0', raids: params.get('raids') === '1', scenario: params.get('scenario') });
   if (sp && CIVS[sp.civ]) world.players.player.civ = sp.civ;
   if (mp && cfg.civs) OWNERS.forEach((o, i) => { if (CIVS[cfg.civs[i]]) world.players[o].civ = cfg.civs[i]; });
@@ -336,6 +338,7 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   const c = mp || ai ? { x: tc.x + 2, y: tc.y + 2 } : { x: 34, y: 34 };
   cam.x = c.x * TILE - canvas.width / 2; cam.y = c.y * TILE - canvas.height / 2; clampCamera(cam, canvas.width, canvas.height, world);
   Object.assign(window.game, { world, cam, ui, mode: mp ? 'mp' : ai ? 'ai' : 'sp', tutorial: tut, stats: () => mstats && mstats.summary(world, viewer()), difficulty: diff });
+  if (tut && tut.kind === 'story') { briefOpen = true; window.game.briefOpen = true; matchUi.briefing(tut.m, CHAPTER, () => { briefOpen = false; window.game.briefOpen = false; }); } else window.game.briefOpen = false;
   document.body.classList.add('ingame');
   for (const id of ['menu', 'lobby', 'title-bg', 'title-art']) $(id).style.display = 'none';
   last = performance.now(); matchRep = { t0: performance.now(), done: false, mode: mp ? 'mp' : ai && !ai.spectate ? 'ai' : 'sp', win: null, lockstep: mp ? [] : null, spectate: !!world.spectate };
@@ -374,7 +377,8 @@ function frame(now) {
   if (mouse.inside && !drag && !ui.press) { if (mouse.x < EDGE) dx--; if (mouse.x > innerWidth - EDGE) dx++; if (mouse.y < EDGE) dy--; if (mouse.y > innerHeight - EDGE) dy++; }
   if (dx || dy) { cam.x += dx * PAN * dt; cam.y += dy * PAN * dt; clampCamera(cam, canvas.width, canvas.height, world); }
   // fixed 20 Hz simulation ticks
-  if (!net) { acc += dt; let n = 0; while (acc >= TICK_DT && n++ < 8) { snapPrev(); spStep(); acc -= TICK_DT; noteWin(); } if (world.computers && !world.spectate) { fog = computeFog(world, viewer(), fog); window.game.fog = fog; } }
+  if (!net && briefOpen) acc = 0; // story briefing open: the mission waits
+  else if (!net) { acc += dt; let n = 0; while (acc >= TICK_DT && n++ < 8) { snapPrev(); spStep(); acc -= TICK_DT; noteWin(); } if (world.computers && !world.spectate) { fog = computeFog(world, viewer(), fog); window.game.fog = fog; } }
   else {
     acc += real * net.speed; let n = 0, stalled = false;
     while (acc >= TICK_DT && n < 12) {
@@ -430,6 +434,13 @@ const TUT_BTN = { 1: 'btn-tutone', 2: 'btn-tuttwo', 3: 'btn-tutthree' };
 const markTutorials = () => { const done = loadProgress().done; for (const m of MISSIONS) { const b = $(TUT_BTN[m.id]); if (!b) continue; b.onclick = () => startGame({ tutorial: m.id, sp: { civ: $('civ').value } });
   const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : ''; b.classList.toggle('done', done[m.id] != null); } };
 markTutorials();
+// Campaign > story chapter 1 "The Pack Road" (src/story.js): mission 1 open, each win unlocks the next; a briefing shows before play
+const STORY_BTN = { 1: 'btn-storyone', 2: 'btn-storytwo', 3: 'btn-storythree' };
+const markStory = () => { const done = loadStory().done; for (const m of STORY) { const b = $(STORY_BTN[m.id]); if (!b) continue; const open = storyOpen(m.id);
+  b.onclick = () => { if (storyOpen(m.id)) startGame({ story: m.id, sp: { civ: $('civ').value } }); };
+  b.classList.toggle('locked', !open); b.setAttribute('aria-disabled', open ? 'false' : 'true'); b.classList.toggle('done', done[m.id] != null);
+  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : open ? '' : '🔒 Win mission ' + (m.id - 1) + ' first'; } };
+markStory();
 // Skirmish difficulty (remembered; Normal is the scored default)
 $('ai-diff').innerHTML = Object.entries(DIFFICULTIES).map(([k, d]) => '<option value="' + k + '" title="' + d.desc + '">' + d.name + '</option>').join('');
 $('ai-diff').value = DIFFICULTIES[params.get('difficulty')] ? params.get('difficulty') : loadDifficulty(); $('ai-diff').onchange = () => saveDifficulty($('ai-diff').value);
@@ -468,6 +479,7 @@ window.game.menu = initMenu({ kibble: () => kibbleState(), equip: id => equipCos
 // Legacy / direct single-player URLs (?enemy=, ?scenario=, ?raids=, ?play=sp) skip the menu.
 if (params.get('play') === 'ai' || params.get('play') === 'watch') startGame({ ai: { civ: $('civ').value, enemy: $('ai-civ').value, spectate: params.get('play') === 'watch', difficulty: $('ai-diff').value }, seed: +(params.get('seed') || 7) });
 else if (params.get('tutorial') && mission(params.get('tutorial'))) startGame({ tutorial: +params.get('tutorial'), sp: { civ: $('civ').value } });
+else if (params.get('story') && storyMission(params.get('story')) && storyOpen(params.get('story'))) startGame({ story: +params.get('story'), sp: { civ: $('civ').value } });
 else if (['enemy', 'scenario', 'raids'].some(k => params.has(k)) || params.get('play') === 'sp') startGame();
 else { $('menu').style.display = 'flex'; $('title-bg').style.display = 'block';
   if (ART_ON) { document.body.classList.add('menu-art'); $('title-art').style.display = 'block'; window.game.titleArt = mountTitleArt($('title-art')); }

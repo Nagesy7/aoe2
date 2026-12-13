@@ -13,7 +13,7 @@ export default async function (argv) {
     const p = await newPage(o); await openTitle(p, srv.url); await p.waitForTimeout(1500);
     await menuTo(p, 'campaign'); await p.waitForTimeout(300);
     const soon = await p.S(() => document.querySelector('#pg-setup .mode[data-mode=campaign] .soon').textContent);
-    c(/Tutorial missions 1–3 are open now/.test(soon) && /story campaign is coming/.test(soon), `${n}: campaign copy is honest (${soon})`);
+    c(/The Pack Road/.test(soon) && /Chapter 1 has 3 missions/.test(soon) && !/no missions yet/.test(soon), `${n}: campaign copy is honest (${soon})`);
     for (const id of ['btn-tutone', 'btn-tuttwo', 'btn-tutthree']) { await p.locator('#' + id).scrollIntoViewIfNeeded(); c(on(p, await box(p, '#' + id)), `${n}: #${id} on screen`); }
     await p.S(() => { document.getElementById('menu').scrollTop = 0; document.querySelector('#pg-setup .mplay')?.scrollTo?.(0, 0); }); await shoot(p, n, 'campaign');
     for (const [k, id] of [[1, 'btn-tutone'], [2, 'btn-tuttwo'], [3, 'btn-tutthree']]) {
