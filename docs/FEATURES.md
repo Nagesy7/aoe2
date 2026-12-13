@@ -96,3 +96,10 @@ Each row: where the feature lives, which headless test covers it, and which brow
 - Tests: tests/maps.test.mjs (every preset × 3 scenarios × 6 seeds) in npm test; browser flow scripts/flows/maps.mjs (ctl run maps).
 - Polish (batch 5): in-game messages ("🗺 Map: …", Howl, tips) are placed just below the quick bar on every screen size (main.js placeMsg, follows the bar when it wraps or collapses). At 568x320 the clan cards drop their trait lines so the clan and Map pickers show without scrolling (the trait text is still in the cards' tooltip-free full view on larger screens and in the civ select).
 - Briefing art: each story briefing shows its mission's original Inu pixel-art scene (art/story/story-N-480x270.webp / -960x540.webp, by Inu Art Studio) via srcset (480w/960w), lazy-loaded. Desktop: scene above the text; phones: scene beside the text so the Start button stays on screen at 844x390, 750x342 and 568x320. The story flow checks each image loads.
+
+## Scent trails (Phase 2: Inu-only scouting aid)
+- Fading paw prints follow the enemy units you can see right now (red-orange dots on the minimap), so you can read where a raid came from and where it is heading. Prints last 20 s, one every half second per unit, at most 360 in total.
+- src/scent.js is display-only: it reads unit positions after each frame and draws on the game canvas / minimap canvas, never writing the world. Sim id 051a5632e1c996fb unchanged; multiplayer sync unaffected (each client only draws).
+- Fog of war: a unit is sampled only while fog.sees(unit) is true (vs-computer / multiplayer), and prints are only drawn on explored tiles, so nothing hidden is revealed. Out of sight, the trail stops and restarts at the next sighting. Single-player scenarios have no fog, so every enemy is visible.
+- Off switch: localStorage inu-empires-scent = 0, or ?scent=0. No extra page elements (the trails live on the canvas), so they never cover the HUD or touch controls.
+- Tests: tests/scent.test.mjs (16 checks, in npm test); browser flow scripts/flows/scent.mjs (ctl run scent).

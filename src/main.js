@@ -1,5 +1,6 @@
 import { mountPaidLinks } from './paidlinks.js';
 import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
+import { createScent, sampleScent, drawScent, drawScentMini, scentOn } from './scent.js';
 import { MAPS, loadMap, saveMap, resolveMap, applyMap } from './maps.js';
 import { HOWL, createHowl, howl, howlReady, howlLeft, stepHowl } from './howl.js';
 import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER, starText } from './story.js';
@@ -64,6 +65,7 @@ const loadAlive = () => aliveP ||= import('./alive.js').then(m => { alive = m.cr
 window.BUILD_ID = document.querySelector('meta[name=build-id]')?.content || 'dev'; // stamped with the commit at deploy (scripts/ctl.mjs deploy)
 const $ = id => document.getElementById(id);
 let world = null, cam = { x: 0, y: 0 }, ui = createUi(), net = null, fog = null;
+const scentSt = createScent(); scentSt.on = scentOn() && params.get('scent') !== '0'; // Scent trails (src/scent.js): display-only, fog-safe
 let tut = null, mstats = null, diff = 'normal', briefOpen = false, howlSt = null; // howlSt: Clan Howl (single player only, src/howl.js) // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
 // single-player step: difficulty layer (vs computer only) -> sim step -> read-only stats / tutorial objectives
 const spStep = () => { stepWithDifficulty(world, diff, () => stepTick(world)); if (howlSt) stepHowl(world, howlSt); if (tut) tut.update(world); else mstats?.observe(world); };
@@ -406,10 +408,10 @@ function frame(now) {
     else if (n) net.stallMs = 0;
     fog = computeFog(world, viewer(), fog); window.game.fog = fog;
   }
-  if (ui.placing) refreshGhost(); if (mouse.inside) updateCursor(); ui.lerp = { prev: prevPos, a: Math.max(0, Math.min(1, acc / TICK_DT)) }; const vfog = net || (world.computers && !world.spectate) ? fog : null; if (alive) { ui.alive = alive; alive.update(world, cam, canvas, vfog, real); } render(ctx, world, cam, ui, vfog); updateHud(); SFX.watch(world, viewer()); minimap.draw(now); requestAnimationFrame(frame);
+  if (ui.placing) refreshGhost(); if (mouse.inside) updateCursor(); ui.lerp = { prev: prevPos, a: Math.max(0, Math.min(1, acc / TICK_DT)) }; const vfog = net || (world.computers && !world.spectate) ? fog : null; if (alive) { ui.alive = alive; alive.update(world, cam, canvas, vfog, real); } render(ctx, world, cam, ui, vfog); if (scentSt.on) { sampleScent(scentSt, world, viewer(), vfog); scentSt.drawn = drawScent(scentSt, ctx, world, Math.round(cam.x), Math.round(cam.y), TILE, canvas.width, canvas.height, vfog); } updateHud(); SFX.watch(world, viewer()); if (minimap.draw(now) && scentSt.on) drawScentMini(scentSt, $('minimap').getContext('2d'), world, $('minimap').width, $('minimap').height); requestAnimationFrame(frame);
 }
 // Automation hook: read-only state access + time advance in single player (proof scripts must not use it to issue orders).
-window.game = { sim: SIM, world: null, cam, ui, selectionInfo, pickAt, toScreen: (x, y) => { const q = worldToScreen(x, y, cam); return { x: q.x * Z, y: q.y * Z }; }, zoom: () => Z, toWorld,
+window.game = { scent: scentSt, sim: SIM, world: null, cam, ui, selectionInfo, pickAt, toScreen: (x, y) => { const q = worldToScreen(x, y, cam); return { x: q.x * Z, y: q.y * Z }; }, zoom: () => Z, toWorld,
   tick: (s) => { if (net) throw new Error('no fast-forward in multiplayer'); const n = Math.round(s / TICK_DT); for (let i = 0; i < n; i++) { spStep(); noteWin(); } render(ctx, world, cam, ui); updateHud(); },
   matchRep: () => matchRep,
   stateHash: () => world && stateHash(world),
