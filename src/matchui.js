@@ -23,6 +23,9 @@ body.match-over #touchbar,body.match-over #cmdtab,body.match-over #commands,body
 #story-brief .sb-k{font-size:12px;color:#e8c070;letter-spacing:.04em}#story-brief h2{margin:4px 0 6px;font-size:22px;color:#ffd77a}#story-brief p{margin:0 0 8px;font-size:14px;line-height:1.4}
 #story-brief .sb-o{font-size:13px;background:#1a0e06;border:1px solid #5a3c18;border-radius:6px;padding:6px 8px;margin-bottom:10px}#story-brief .sb-o span{color:#e0a080;font-size:12px}
 #story-brief button{display:block;margin-left:auto;font-size:16px;padding:8px 18px;min-height:40px}
+#story-brief .sb-art{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:6px;border:2px solid #5a3c18;margin-bottom:8px;image-rendering:pixelated;background:#1a0e06}
+@media (max-height:520px){#story-brief .sb-card{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:10px;align-items:start;max-width:min(780px,calc(100vw - 20px))}#story-brief .sb-art{margin:0}} /* phones: scene beside the text */
+@media (max-height:360px){#story-brief .sb-card{grid-template-columns:minmax(0,34%) minmax(0,1fr);padding:6px 10px}#story-brief p{font-size:11.5px;line-height:1.25}#story-brief h2{font-size:15px}}
 @media (max-height:520px){#story-brief .sb-card{padding:8px 12px}#story-brief h2{font-size:17px;margin:2px 0 4px}#story-brief p{font-size:12.5px;line-height:1.3;margin-bottom:5px}#story-brief .sb-o{font-size:11.5px;padding:4px 6px;margin-bottom:6px}#story-brief button{font-size:14px;padding:5px 14px;min-height:36px}} /* campaign list with the 3 tutorials fits 750x342 without scrolling */
 @media (max-height:520px){
  #tut-panel{top:calc(64px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));width:210px;max-height:calc(100vh - 210px);overflow:auto;font-size:11px;padding:5px 7px}#tut-panel h3{font-size:12px}#tut-panel .th{font-size:11px}#tut-panel .tf{font-size:10px}
@@ -60,8 +63,9 @@ export function mountMatchUi(doc = document) {
       ms.hidden = false; },
     // story briefing: intro text over the paused map; Start (or A / Enter) begins the mission
     briefing(m, chap, onStart) { let bx = doc.getElementById('story-brief'); if (!bx) { bx = doc.createElement('div'); bx.id = 'story-brief'; doc.body.append(bx); }
-      bx.innerHTML = '<div class="sb-card" role="dialog" aria-modal="true" aria-labelledby="sb-t"><div class="sb-k">📖 ' + esc(chap.title) + ' · Chapter ' + chap.id + ' · Mission ' + m.id + '</div><h2 id="sb-t">' + esc(m.title) + '</h2><p>' + esc(m.intro) + '</p>'
-        + '<div class="sb-o"><b>Goal:</b> ' + esc(m.blurb) + '<br><span>' + esc(m.failText) + '</span></div><button type="button" id="brief-start">Start mission ▸</button></div>';
+      const art = 'art/story/story-' + m.id + '-';
+      bx.innerHTML = '<div class="sb-card" role="dialog" aria-modal="true" aria-labelledby="sb-t"><img class="sb-art" src="' + art + '480x270.webp" srcset="' + art + '480x270.webp 480w, ' + art + '960x540.webp 960w" sizes="(max-height: 520px) 300px, 540px" width="960" height="540" alt="" loading="lazy" decoding="async"><div class="sb-txt"><div class="sb-k">📖 ' + esc(chap.title) + ' · Chapter ' + chap.id + ' · Mission ' + m.id + '</div><h2 id="sb-t">' + esc(m.title) + '</h2><p>' + esc(m.intro) + '</p>'
+        + '<div class="sb-o"><b>Goal:</b> ' + esc(m.blurb) + '<br><span>' + esc(m.failText) + '</span></div><button type="button" id="brief-start">Start mission ▸</button></div></div>';
       bx.hidden = false; const go = bx.querySelector('#brief-start'); go.onclick = () => { bx.hidden = true; onStart(); }; go.focus(); },
     briefNav: { visible: () => true, nav() {}, ok() { doc.getElementById('brief-start')?.click(); return true; }, back() { doc.getElementById('brief-start')?.click(); return true; }, show() {} },
     visible: () => !ms.hidden,

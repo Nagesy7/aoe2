@@ -68,6 +68,9 @@ export default async function (argv) {
       const bf = await p.S(() => ({ t: window.game.world.time, txt: document.getElementById('story-brief').innerText, kind: window.game.tutorial.kind }));
       const card = await box(p, '#story-brief .sb-card'), go = await box(p, '#brief-start');
       c(bf.kind === 'story' && bf.t === 0 && new RegExp('Mission ' + k).test(bf.txt) && on(p, card) && on(p, go), n + ': mission ' + k + ' briefing on screen, map paused while it is open (time ' + bf.t + ')');
+      const art = await p.waitForFunction(k => { const i = document.querySelector('#story-brief .sb-art'); return i && i.complete && i.naturalWidth > 0 && new RegExp('story-' + k + '-(480x270|960x540)\\.webp').test(i.currentSrc || i.src) ? { w: i.naturalWidth, src: (i.currentSrc || i.src).split('/').pop(), box: [i.getBoundingClientRect().width, i.getBoundingClientRect().height].map(Math.round) } : null; }, k, { timeout: 10000 }).then(h => h.jsonValue()).catch(() => null);
+      const go2 = await box(p, '#brief-start'), img = await box(p, '#story-brief .sb-art');
+      c(!!art && on(p, img) && on(p, go2) && !hit(img, go2), n + ': mission ' + k + ' briefing art loaded (' + (art ? art.src + ' ' + art.box.join('x') : 'missing') + ') and the Start button stays visible');
       await shoot(p, n, 'intro' + k);
       await p.press('#brief-start'); await p.waitForTimeout(1500);
       const run = await p.S(() => ({ t: window.game.world.time, title: document.querySelector('#tut-panel h3')?.textContent || '' }));
