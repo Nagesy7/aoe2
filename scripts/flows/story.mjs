@@ -41,11 +41,11 @@ async function playToWin(id) {
 }
 export default async function (argv) {
   const srv = await base(argv), c = checker(), out = argOf('shots', join(SHOTS, 'story-local'), argv), pre = argOf('prefix', 'campaign-local-', argv); mkdirSync(out, { recursive: true });
-  const SIZES = [['844x390', { phone: true }], ['750x342', { phone: true, ctxOpts: { viewport: { width: 750, height: 342 } } }], ['1366x768', {}]];
+  const SIZES = [['844x390', { phone: true }], ['750x342', { phone: true, ctxOpts: { viewport: { width: 750, height: 342 } } }], ['568x320', { phone: true, ctxOpts: { viewport: { width: 568, height: 320 } } }], ['1366x768', {}]];
   const box = (p, sel) => p.S(s => { const e = document.querySelector(s); if (!e || e.hidden || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, sel);
   const hit = (a, b) => a && b && a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   const on = (p, b) => { const v = p.viewportSize(); return b && b[0] >= 0 && b[1] >= 0 && b[2] <= v.width && b[3] <= v.height; };
-  const shoot = async (p, n, name) => { if (n !== '750x342') await p.screenshot({ path: join(out, pre + name + '-' + n + '.png') }); };
+  const shoot = async (p, n, name) => { if (n === '844x390' || n === '1366x768') await p.screenshot({ path: join(out, pre + name + '-' + n + '.png') }); };
   const pill = p => p.S(() => { const e = [...document.querySelectorAll('button,a')].find(e => /Connect Wallet/.test(e.textContent) && e.getBoundingClientRect().width); if (!e) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
   const home = p => p.S(() => { const e = document.querySelector('#inu-home, [data-inu-home], .inu-home'); if (!e) return null; const b = e.getBoundingClientRect(); return b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; });
   for (const [n, o] of SIZES) {
@@ -53,6 +53,7 @@ export default async function (argv) {
     await menuTo(p, 'campaign'); await p.waitForTimeout(400);
     const hd = await box(p, '#pg-setup .mode[data-mode=campaign] .chap'), wp = await pill(p), hb = await home(p);
     c(on(p, hd) && !hit(hd, wp) && !hit(hd, hb), n + ': "Story: The Pack Road" header clear of the Connect Wallet pill and home button (header ' + hd + ', pill ' + wp + ', home ' + hb + ')');
+    const stp = await box(p, '#setup-step'); c(on(p, stp) && !hit(stp, wp) && !hit(stp, hb), n + ': campaign subtitle clear of the Connect Wallet pill and home button (' + stp + ')');
     const copy = await p.S(() => document.querySelector('#pg-setup .chap').textContent);
     c(/The Pack Road/.test(copy) && !/coming|no missions yet/i.test(copy), n + ': campaign copy is honest (' + copy + ')');
     const lk = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix'].map(id => document.getElementById(id).classList.contains('locked')));
@@ -71,7 +72,7 @@ export default async function (argv) {
       await p.press('#brief-start'); await p.waitForTimeout(1500);
       const run = await p.S(() => ({ t: window.game.world.time, title: document.querySelector('#tut-panel h3')?.textContent || '' }));
       c(run.t > 0 && /Star goals/.test(await p.S(() => document.getElementById('tut-panel').innerText)) && new RegExp('Mission ' + k).test(run.title), n + ': mission ' + k + ' running after Start, objectives panel "' + run.title.slice(0, 40) + '"');
-      if (n === '750x342') { const tp = await box(p, '#tut-panel'); c(on(p, tp), n + ': mission ' + k + ' objectives panel on screen'); if (k === 1) break; }
+      if (n === '750x342' || n === '568x320') { const tp = await box(p, '#tut-panel'); c(on(p, tp), n + ': mission ' + k + ' objectives panel on screen'); if (k === 1) break; }
       await p.S(() => window.game.tick(8)); await p.waitForTimeout(400); await shoot(p, n, 'play' + k);
       const r = await p.evaluate(playToWin, k); await p.waitForTimeout(1200);
       const res = await p.S(() => ({ win: window.game.world.winner, note: document.querySelector('#match-stats .note')?.textContent || '', next: !!document.querySelector('#match-stats [data-ms=next]'), saved: JSON.parse(localStorage.getItem('inu-empires-story') || '{}') }));
@@ -79,7 +80,7 @@ export default async function (argv) {
       await shoot(p, n, 'win' + k);
       if (k < 6) { await p.press('#match-stats [data-ms=next]'); }
     }
-    if (n !== '750x342') {
+    if (n !== '750x342' && n !== '568x320') {
       await openTitle(p, srv.url); await menuTo(p, 'campaign');
       const after = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix'].map(id => document.getElementById(id).classList.contains('done') && !document.getElementById(id).classList.contains('locked')));
       c(after.every(Boolean), n + ': Campaign marks all six missions done and unlocked');

@@ -1,5 +1,6 @@
 import { mountPaidLinks } from './paidlinks.js';
 import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
+import { HOWL, createHowl, howl, howlReady, howlLeft, stepHowl } from './howl.js';
 import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER, starText } from './story.js';
 import { createStats } from './stats.js';
 import { DIFFICULTIES, applyDifficulty, stepWithDifficulty, scored, loadDifficulty, saveDifficulty } from './difficulty.js';
@@ -62,9 +63,9 @@ const loadAlive = () => aliveP ||= import('./alive.js').then(m => { alive = m.cr
 window.BUILD_ID = document.querySelector('meta[name=build-id]')?.content || 'dev'; // stamped with the commit at deploy (scripts/ctl.mjs deploy)
 const $ = id => document.getElementById(id);
 let world = null, cam = { x: 0, y: 0 }, ui = createUi(), net = null, fog = null;
-let tut = null, mstats = null, diff = 'normal', briefOpen = false; // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
+let tut = null, mstats = null, diff = 'normal', briefOpen = false, howlSt = null; // howlSt: Clan Howl (single player only, src/howl.js) // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
 // single-player step: difficulty layer (vs computer only) -> sim step -> read-only stats / tutorial objectives
-const spStep = () => { stepWithDifficulty(world, diff, () => stepTick(world)); if (tut) tut.update(world); else mstats?.observe(world); };
+const spStep = () => { stepWithDifficulty(world, diff, () => stepTick(world)); if (howlSt) stepHowl(world, howlSt); if (tut) tut.update(world); else mstats?.observe(world); };
 const keys = new Set(); addEventListener('blur', () => keys.clear());
 let mouse = { x: -1, y: -1, inside: false }, drag = null;
 let Z = 1; // touch pinch zoom: the canvas backing store is viewport/Z and CSS-stretched to the viewport (desktop Z=1: unchanged)
@@ -246,7 +247,12 @@ cmdEl.addEventListener('click', e => { const btn = e.target.closest('button'); i
   else if (BUILDING_DEFS[a]) { startPlacing(ui, a); refreshGhost(); } });
 const costText = c => Object.entries(c).map(([r, v]) => `${v} ${r}`).join(', ');
 const RES_ICON = { food: '🍖', wood: '🪵', gold: '🪙', stone: '🪨' };
-function updateHud() {
+// Clan Howl button: single-player matches only; shows the cooldown
+const howlBtn = document.createElement('button'); howlBtn.id = 'howl-btn'; howlBtn.type = 'button'; howlBtn.hidden = true; howlBtn.title = 'Clan Howl: your fighters heal ' + HOWL.healPct + '% and run ' + HOWL.speedPct + '% faster for ' + HOWL.duration + ' s (' + HOWL.cooldown + ' s cooldown)'; document.body.append(howlBtn);
+howlBtn.onclick = () => { if (howlSt && world && !world.winner) { howl(world, howlSt); updateHud(); } };
+function updateHowl() { const on = !!(howlSt && world && !world.winner && document.body.classList.contains("ingame") && !briefOpen); howlBtn.hidden = !on; if (!on) return; const r = howlReady(world, howlSt), t = howlLeft(world, howlSt);
+  const txt = r ? '🐺 Howl' : '🐺 ' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); if (howlBtn.textContent !== txt) howlBtn.textContent = txt; howlBtn.classList.toggle('cool', !r); howlBtn.classList.toggle('live', !!howlSt.until); }
+function updateHud() { updateHowl();
   const pop = popCount(world), cap = popCap(world);
   hud.innerHTML = '<span id="brand">Inu Empires</span>' + RES_TYPES.map(r => `<span id="res-${r}" class="res" title="${r[0].toUpperCase() + r.slice(1)}"><i aria-hidden="true">${RES_ICON[r]}</i><span class="lbl">${r[0].toUpperCase() + r.slice(1)}: </span>${world.stockpile[r]}</span>`).join('') +
     `<span id="pop" class="res ${pop >= cap ? 'capped' : ''}" title="Population"><i aria-hidden="true">🐾</i><span class="lbl">Pop </span>${pop}/${cap}</span>` + (net ? `<span id="side" class="${net.me ? 'p2' : 'p1'}">Player ${net.me + 1} (${net.me ? 'Red' : 'Blue'})</span>` : '') + `<span id="age">${AGE_NAMES[world.age]}</span>` + (world.players?.[viewer()]?.civ ? `<span id="civ">${CIVS[world.players[viewer()].civ].name}</span>` : '');
@@ -321,6 +327,7 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
     world.spectate = !!ai.spectate; fog = { explored: new Uint8Array(world.width * world.height), seenBuildings: new Set() };
     if (!ai.spectate) { diff = DIFFICULTIES[ai.difficulty] ? ai.difficulty : 'normal'; applyDifficulty(world, diff); } }
   mstats = tut ? tut.stats : createStats(world);
+  howlSt = !mp && !ai && !session && !world.spectate ? createHowl() : null; window.game.howl = howlSt;
   ui = createUi();
   // Kibble Kennel cosmetics: render-only loadouts per owner. Never passed to the sim; opponents get ids + name via the lobby.
   const meO = mp ? OWNERS[me] : 'player', themO = OWNERS.find(o => o !== meO);

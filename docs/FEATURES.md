@@ -82,3 +82,9 @@ Each row: where the feature lives, which headless test covers it, and which brow
 - Phones: the 6 story missions are a 2-column grid of short-name tiles (full name in the tooltip and briefing).
 - Not done yet from the roadmap: briefing art.
 - **Stars (cosmetic only):** each story win earns 1–3 stars: 1 for winning, 1 for the mission's skill goal (e.g. win within 5:00, or defeat 10 raiders in mission 5), 1 for its optional bonus goal (e.g. no Worker Pup lost, lose no buildings, Bazaar above half health). The goals show in the objectives panel ("⭐ Star goals"), the result shows ★★☆, and the Campaign tiles show the best stars. Saved as stars:{id:n} inside inu-empires-story next to the existing done:{} data (older saves load unchanged). No rewards, stats, prizes, Bones or $KIBBLE attached.
+
+## Clan Howl (Phase 2: first Inu-only mechanic)
+- In single-player matches (campaign scenarios, tutorials, story missions) a **🐺 Howl** button sits bottom-right (above the minimap on desktop). Tap it and every one of your fighters heals 25% of its max HP and runs 30% faster for 12 s; then it shows a 90 s cooldown. Worker Pups and enemies are unaffected.
+- src/howl.js, outside the five sim files (sim id 051a5632e1c996fb unchanged); it only adjusts unit hp/speed between single-player ticks. Not available in multiplayer, vs-computer lockstep games or watch mode, so lockstep stays identical. Free for everyone; nothing paid.
+- Tests: tests/howl.test.mjs (npm test); browser flow scripts/flows/howl.mjs (ctl run howl) at 844x390, 750x342, 568x320, 1366x768.
+- 568x320: the Campaign subtitle now wraps clear of the 🏠 button and the wallet pill.
