@@ -1,5 +1,6 @@
 import { mountPaidLinks } from './paidlinks.js';
 import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
+import { MAPS, loadMap, saveMap, resolveMap, applyMap } from './maps.js';
 import { HOWL, createHowl, howl, howlReady, howlLeft, stepHowl } from './howl.js';
 import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER, starText } from './story.js';
 import { createStats } from './stats.js';
@@ -321,6 +322,8 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   if (t0) { tut = t0.state; tutWorld = t0.world; sp = { civ: sp?.civ || $('civ').value }; }
   world = tut ? tutWorld : mp || ai ? createWorld({ mp: true, seed }) : sp ? createWorld({ enemy: true, raids: !!sp.raids, scenario: sp.scenario || null }) : createWorld({ enemy: params.get('enemy') !== '0', raids: params.get('raids') === '1', scenario: params.get('scenario') });
   if (sp && CIVS[sp.civ]) world.players.player.civ = sp.civ;
+  // map preset: Campaign scenarios only (never tutorials / story / multiplayer / vs computer / watch); src/maps.js reshapes before the first tick
+  let mapKey = 'valley'; if (sp && !t0 && !mp && !ai && !session) { mapKey = resolveMap(sp.map || 'valley'); applyMap(world, mapKey); if (mapKey !== 'valley') world.message = { text: '🗺 Map: ' + MAPS[mapKey].name, until: 4 }; }
   if (mp && cfg.civs) OWNERS.forEach((o, i) => { if (CIVS[cfg.civs[i]]) world.players[o].civ = cfg.civs[i]; });
   if (mp) world.victory = true; // online 1v1 ends by conquest too (Den Halls + Fortresses destroyed), same rule as vs computer; kibble-pay's replay sets it the same way
   if (ai) { setupComputers(world, ai.spectate ? { player: ai.civ, enemy: ai.enemy } : { enemy: ai.enemy }); world.players.player.civ = ai.civ; world.viewer = 'player'; window.game.aiMode = true;
@@ -345,6 +348,7 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   const c = mp || ai ? { x: tc.x + 2, y: tc.y + 2 } : { x: 34, y: 34 };
   cam.x = c.x * TILE - canvas.width / 2; cam.y = c.y * TILE - canvas.height / 2; clampCamera(cam, canvas.width, canvas.height, world);
   Object.assign(window.game, { world, cam, ui, mode: mp ? 'mp' : ai ? 'ai' : 'sp', tutorial: tut, stats: () => mstats && mstats.summary(world, viewer()), difficulty: diff });
+  window.game.map = mapKey;
   if (tut && tut.kind === 'story') { briefOpen = true; window.game.briefOpen = true; matchUi.briefing(tut.m, CHAPTER, () => { briefOpen = false; window.game.briefOpen = false; }); } else window.game.briefOpen = false;
   document.body.classList.add('ingame');
   for (const id of ['menu', 'lobby', 'title-bg', 'title-art']) $(id).style.display = 'none';
@@ -433,9 +437,13 @@ function openSession(role, code) {
   window.game.session = session; showLobby();
 }
 // Campaign ▸ scenarios (existing single-player modes; the story campaign itself is 'Coming soon' on the menu)
-$('btn-sp').onclick = () => startGame({ sp: { civ: $('civ').value } });
-$('btn-raids').onclick = () => startGame({ sp: { civ: $('civ').value, raids: true } });
-$('btn-headstart').onclick = () => startGame({ sp: { civ: $('civ').value, scenario: 'skirmish' } });
+$('btn-sp').onclick = () => startGame({ sp: { civ: $('civ').value, map: $('map-preset').value } });
+$('btn-raids').onclick = () => startGame({ sp: { civ: $('civ').value, raids: true, map: $('map-preset').value } });
+$('btn-headstart').onclick = () => startGame({ sp: { civ: $('civ').value, scenario: 'skirmish', map: $('map-preset').value } });
+// Campaign map preset picker (remembered in 'inu-empires-map'; Den Valley is the default, unchanged map)
+$('map-preset').innerHTML = Object.entries(MAPS).map(([k, m]) => '<option value="' + k + '" title="' + m.desc + '">' + m.name + '</option>').join('');
+$('map-preset').value = MAPS[params.get('map')] ? params.get('map') : loadMap(); const mapDesc = () => { $('map-preset').title = MAPS[$('map-preset').value].desc; }; mapDesc();
+$('map-preset').onchange = () => { saveMap($('map-preset').value); mapDesc(); };
 // Campaign > tutorial missions 1-3 (src/tutorial.js); a check marks the ones finished on this device
 const TUT_BTN = { 1: 'btn-tutone', 2: 'btn-tuttwo', 3: 'btn-tutthree' };
 const markTutorials = () => { const done = loadProgress().done; for (const m of MISSIONS) { const b = $(TUT_BTN[m.id]); if (!b) continue; b.onclick = () => startGame({ tutorial: m.id, sp: { civ: $('civ').value } });

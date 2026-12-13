@@ -88,3 +88,9 @@ Each row: where the feature lives, which headless test covers it, and which brow
 - src/howl.js, outside the five sim files (sim id 051a5632e1c996fb unchanged); it only adjusts unit hp/speed between single-player ticks. Not available in multiplayer, vs-computer lockstep games or watch mode, so lockstep stays identical. Free for everyone; nothing paid.
 - Tests: tests/howl.test.mjs (npm test); browser flow scripts/flows/howl.mjs (ctl run howl) at 844x390, 750x342, 568x320, 1366x768.
 - 568x320: the Campaign subtitle now wraps clear of the 🏠 button and the wallet pill.
+
+## Map presets (Phase 2: map variety)
+- Campaign ▸ **Map** picker (under Your clan) for the camp scenarios (Practice Camp, Raid Defence, Head Start): **Den Valley** (default, the unchanged map), **Pawpine Forest** (pine groves, cleared trails), **Lily Lakes** (fish ponds to go around), **Ridge Highlands** (extra gold and stone hills, fewer trees) and **Random** (one of the four, picked at the start). Remembered in localStorage **inu-empires-map**.
+- src/maps.js reshapes the normal map before the first tick with the sim's own helpers (addPond, resource nodes), never touching the Den Hall area, the starting army, the enemy camp or the trail between them. Outside the five sim files (sim id 051a5632e1c996fb). Tutorials, story missions, multiplayer, vs computer and watch mode always use Den Valley.
+- checkMap(world) proves each map fair: nothing stands in water or on a resource, both dens can walk to food, wood, gold and stone, and the Den Hall can walk to every enemy building.
+- Tests: tests/maps.test.mjs (every preset × 3 scenarios × 6 seeds) in npm test; browser flow scripts/flows/maps.mjs (ctl run maps).
