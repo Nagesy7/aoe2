@@ -187,6 +187,9 @@ addEventListener('resize', orient); addEventListener('orientationchange', () => 
 // ---- quick selection: double-click/tap same type on screen, idle villager cycle, all army, control groups, attack-move ----
 const qb = { amove: false, skipUp: false, groups: {}, idleIdx: 0 }; let lastSel = { t: 0, type: null, id: null };
 const qbEl = $('quickbar');
+// in-game messages sit just below the quick bar on every screen size (it can wrap or collapse)
+const placeMsg = () => { const q = qbEl.getBoundingClientRect(), m = $('msg'); m.style.top = q.height ? Math.round(q.bottom + 6) + 'px' : ''; };
+if (typeof ResizeObserver === 'function') new ResizeObserver(placeMsg).observe(qbEl); addEventListener('resize', placeMsg);
 const onScreen = u => { const q = worldToScreen(u.x, u.y, cam); return q.x >= 0 && q.y >= 0 && q.x <= canvas.width && q.y <= canvas.height; };
 const mineU = () => world.units.filter(u => u.owner === viewer());
 function dblSelect(x, y, mouseDbl = null) { const s = world.selection, now = performance.now();
@@ -323,7 +326,7 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   world = tut ? tutWorld : mp || ai ? createWorld({ mp: true, seed }) : sp ? createWorld({ enemy: true, raids: !!sp.raids, scenario: sp.scenario || null }) : createWorld({ enemy: params.get('enemy') !== '0', raids: params.get('raids') === '1', scenario: params.get('scenario') });
   if (sp && CIVS[sp.civ]) world.players.player.civ = sp.civ;
   // map preset: Campaign scenarios only (never tutorials / story / multiplayer / vs computer / watch); src/maps.js reshapes before the first tick
-  let mapKey = 'valley'; if (sp && !t0 && !mp && !ai && !session) { mapKey = resolveMap(sp.map || 'valley'); applyMap(world, mapKey); if (mapKey !== 'valley') world.message = { text: '🗺 Map: ' + MAPS[mapKey].name, until: 4 }; }
+  let mapKey = 'valley'; if (sp && !t0 && !mp && !ai && !session) { mapKey = resolveMap(sp.map || 'valley'); applyMap(world, mapKey); if (mapKey !== 'valley') world.message = { text: '🗺 Map: ' + MAPS[mapKey].name, until: 8 }; }
   if (mp && cfg.civs) OWNERS.forEach((o, i) => { if (CIVS[cfg.civs[i]]) world.players[o].civ = cfg.civs[i]; });
   if (mp) world.victory = true; // online 1v1 ends by conquest too (Den Halls + Fortresses destroyed), same rule as vs computer; kibble-pay's replay sets it the same way
   if (ai) { setupComputers(world, ai.spectate ? { player: ai.civ, enemy: ai.enemy } : { enemy: ai.enemy }); world.players.player.civ = ai.civ; world.viewer = 'player'; window.game.aiMode = true;
@@ -350,7 +353,7 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   Object.assign(window.game, { world, cam, ui, mode: mp ? 'mp' : ai ? 'ai' : 'sp', tutorial: tut, stats: () => mstats && mstats.summary(world, viewer()), difficulty: diff });
   window.game.map = mapKey;
   if (tut && tut.kind === 'story') { briefOpen = true; window.game.briefOpen = true; matchUi.briefing(tut.m, CHAPTER, () => { briefOpen = false; window.game.briefOpen = false; }); } else window.game.briefOpen = false;
-  document.body.classList.add('ingame');
+  document.body.classList.add('ingame'); requestAnimationFrame(placeMsg);
   for (const id of ['menu', 'lobby', 'title-bg', 'title-art']) $(id).style.display = 'none';
   last = performance.now(); matchRep = { t0: performance.now(), done: false, mode: mp ? 'mp' : ai && !ai.spectate ? 'ai' : 'sp', win: null, lockstep: mp ? [] : null, spectate: !!world.spectate };
   // One Inu Score: a signed start ticket now (signed-in players only), the recorded inputs at the end; kibble-pay replays them.

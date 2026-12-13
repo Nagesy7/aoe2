@@ -165,6 +165,7 @@ html,body{position:fixed;inset:0;overscroll-behavior:none}
 body.ingame #quickbar{display:flex}
 #pg-setup .mclan .mmap{flex-direction:row;align-items:center;gap:8px}#pg-setup .mmap .mnote{font:11px sans-serif;color:#d8c08e}#pg-setup .mmap select{flex:1;min-width:0}
 #howl-btn{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:196px;z-index:5;display:none;font:bold 15px sans-serif;padding:8px 14px;min-height:44px;border-radius:22px;background:#3a2410;color:#ffd77a;border:2px solid #c8962e;box-shadow:0 2px 8px #0008}body.ingame #howl-btn:not([hidden]){display:block}#howl-btn.cool{opacity:.9;color:#d8c8a8;background:#2a1a0c}#howl-btn.live{background:#7a3a10;box-shadow:0 0 12px #ffb040}
+@media (max-height:360px) and (max-width:700px){#civ-cards .tr,#civ-cards .uq,body.menu-art #civ-cards .tr,#pg-setup #civ-info{display:none}#pg-setup .mclan{gap:4px}#pg-setup .mclan .mmap .mnote{display:none}} /* 568x320: compact clan cards so the clan and map pickers show without scrolling */
 @media (max-height:520px) and (max-width:700px){#setup-step{display:block;max-width:calc(100vw - 412px);font-size:10px;line-height:1.2;white-space:normal}} /* 568x320: subtitle wraps clear of the home button and wallet pill */
 @media (max-height:520px){#howl-btn{bottom:58px;font-size:13px;padding:5px 10px;min-height:38px}}
 #quickbar button{font:bold 12px sans-serif;min-height:30px;padding:3px 8px;background:#5a3c18d8;color:#f4e2b8;border:2px solid #a07a3a;border-radius:5px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
