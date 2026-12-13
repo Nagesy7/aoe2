@@ -17,6 +17,7 @@ const CSS = `
 #match-stats button:focus-visible,#match-stats button.pad-on{outline:3px solid #ffd84a;outline-offset:1px}
 body.match-over #touchbar,body.match-over #cmdtab,body.match-over #commands,body.match-over #minimap,body.match-over #info,body.match-over #tut-panel{display:none!important}
 @media (max-height:360px){#menu .mode[data-mode=campaign]{gap:3px}}
+#tut-panel .tb{font-size:11px;color:#ffd77a;margin:2px 0}
 #story-brief{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(10,5,2,.62);padding:10px;box-sizing:border-box}#story-brief[hidden]{display:none}
 #story-brief .sb-card{max-width:540px;max-height:calc(100vh - 20px);overflow:auto;background:#2a1708;border:3px solid #c8962e;border-radius:10px;padding:14px 18px;color:#f5e6c8;font-family:sans-serif;box-shadow:0 8px 30px #000a}
 #story-brief .sb-k{font-size:12px;color:#e8c070;letter-spacing:.04em}#story-brief h2{margin:4px 0 6px;font-size:22px;color:#ffd77a}#story-brief p{margin:0 0 8px;font-size:14px;line-height:1.4}
@@ -42,7 +43,7 @@ export function mountMatchUi(doc = document) {
       const n = objs.filter(o => o.done).length, min = tp.classList.contains('min');
       tp.innerHTML = `<h3><span>${state.kind === 'story' ? '📖 Mission' : '🎓 Tutorial'} ${state.m.id}: ${esc(state.m.title)}${min ? ` · ${n}/${objs.length}` : ''}</span><button type="button" data-tmin aria-label="${min ? 'Show' : 'Hide'} objectives">${min ? '▾' : '▴'}</button></h3>`
         + `<ul>${objs.map(o => `<li class="${o.done ? 'done' : ''}"><i>${o.done ? '✓' : '○'}</i>${esc(o.text)}</li>`).join('')}</ul>`
-        + `<div class="th">💡 ${esc(state.hint())}</div><div class="tf">${esc(state.m.failText)}</div>`; },
+        + (state.starGoals ? `<div class="tb">⭐ Star goals: ${state.starGoals.map(g => esc(g.text)).join(' · ')}</div>` : '') + `<div class="th">💡 ${esc(state.hint())}</div><div class="tf">${esc(state.m.failText)}</div>`; },
     // results: called every HUD refresh; ctx = { summary, over, difficulty, scoredNote, tutorial: { id, won, next } , onMenu, onRetry, onNext }
     results(world, ctx) { const over = !!(world && world.winner && world.banner) && !ctx.lobby;
       doc.body.classList.toggle('match-over', over);

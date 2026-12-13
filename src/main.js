@@ -1,6 +1,6 @@
 import { mountPaidLinks } from './paidlinks.js';
 import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
-import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER } from './story.js';
+import { startStory, storyMission, loadStory, unlocked as storyOpen, STORY, CHAPTER, starText } from './story.js';
 import { createStats } from './stats.js';
 import { DIFFICULTIES, applyDifficulty, stepWithDifficulty, scored, loadDifficulty, saveDifficulty } from './difficulty.js';
 import { mountMatchUi } from './matchui.js';
@@ -230,7 +230,7 @@ const shopNudge = mountPaidLinks();
 const matchUi = mountMatchUi();
 // results buttons reload into a fresh match (one game loop per page); ?art is kept
 const reloadTo = q => { const a = params.get('art'), qs = [q, a != null ? 'art=' + a : ''].filter(Boolean).join('&'); location.href = location.pathname + (qs ? '?' + qs : ''); };
-const resultNote = () => tut ? (tut.status === 'won' ? (tut.kind === 'story' ? tut.m.outro + (storyMission(tut.id + 1) ? ' Mission ' + (tut.id + 1) + ' unlocked.' : '') : 'Tutorial ' + tut.id + ' saved as complete.') : 'Tip: ' + (tut.reason || '') + ' Try again.') : window.game.aiMode && !world?.spectate ? 'Difficulty: ' + DIFFICULTIES[diff].name + (scored(diff) ? '' : ' (practice, not scored)') : '';
+const resultNote = () => tut ? (tut.status === 'won' ? (tut.kind === 'story' ? (tut.stars ? starText(tut.stars.n) + ' (' + tut.stars.n + '/3 stars) ' : '') + tut.m.outro + (storyMission(tut.id + 1) ? ' Mission ' + (tut.id + 1) + ' unlocked.' : '') : 'Tutorial ' + tut.id + ' saved as complete.') : 'Tip: ' + (tut.reason || '') + ' Try again.') : window.game.aiMode && !world?.spectate ? 'Difficulty: ' + DIFFICULTIES[diff].name + (scored(diff) ? '' : ' (practice, not scored)') : '';
 const bannerEl = $('banner'), hud = $('hud'), infoEl = $('info'), cmdEl = $('commands'), msgEl = $('msg'), netEl = $('net'), stallEl = $('stall'), desyncEl = $('desync');
 let lastCmd = '';
 const cmdTab = $('cmdtab'); cmdTab.addEventListener('click', () => { const o = document.body.classList.toggle('cmd-open'); cmdTab.setAttribute('aria-expanded', o); });
@@ -436,10 +436,10 @@ const markTutorials = () => { const done = loadProgress().done; for (const m of 
 markTutorials();
 // Campaign > story chapter 1 "The Pack Road" (src/story.js): mission 1 open, each win unlocks the next; a briefing shows before play
 const STORY_BTN = { 1: 'btn-storyone', 2: 'btn-storytwo', 3: 'btn-storythree', 4: 'btn-storyfour', 5: 'btn-storyfive', 6: 'btn-storysix' };
-const markStory = () => { const done = loadStory().done; for (const m of STORY) { const b = $(STORY_BTN[m.id]); if (!b) continue; const open = storyOpen(m.id);
+const markStory = () => { const sv = loadStory(), done = sv.done; for (const m of STORY) { const b = $(STORY_BTN[m.id]); if (!b) continue; const open = storyOpen(m.id);
   b.onclick = () => { if (storyOpen(m.id)) startGame({ story: m.id, sp: { civ: $('civ').value } }); };
   b.classList.toggle('locked', !open); b.setAttribute('aria-disabled', open ? 'false' : 'true'); b.classList.toggle('done', done[m.id] != null);
-  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : open ? 'Open' : '🔒 Win mission ' + (m.id - 1) + ' first'; b.title = m.title + (open ? '' : ' (win mission ' + (m.id - 1) + ' first)'); } };
+  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : open ? 'Open' : '🔒 Win mission ' + (m.id - 1) + ' first'; b.title = m.title + (open ? '' : ' (win mission ' + (m.id - 1) + ' first)'); const n = sv.stars[m.id] || (done[m.id] != null ? 1 : 0), sn = b.querySelector('.sn'); if (sn) sn.dataset.stars = done[m.id] != null ? starText(n) : ''; if (k && done[m.id] != null) k.textContent = '✓ Done ' + starText(n); } };
 markStory();
 // Skirmish difficulty (remembered; Normal is the scored default)
 $('ai-diff').innerHTML = Object.entries(DIFFICULTIES).map(([k, d]) => '<option value="' + k + '" title="' + d.desc + '">' + d.name + '</option>').join('');

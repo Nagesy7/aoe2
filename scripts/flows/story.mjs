@@ -70,12 +70,12 @@ export default async function (argv) {
       await shoot(p, n, 'intro' + k);
       await p.press('#brief-start'); await p.waitForTimeout(1500);
       const run = await p.S(() => ({ t: window.game.world.time, title: document.querySelector('#tut-panel h3')?.textContent || '' }));
-      c(run.t > 0 && new RegExp('Mission ' + k).test(run.title), n + ': mission ' + k + ' running after Start, objectives panel "' + run.title.slice(0, 40) + '"');
+      c(run.t > 0 && /Star goals/.test(await p.S(() => document.getElementById('tut-panel').innerText)) && new RegExp('Mission ' + k).test(run.title), n + ': mission ' + k + ' running after Start, objectives panel "' + run.title.slice(0, 40) + '"');
       if (n === '750x342') { const tp = await box(p, '#tut-panel'); c(on(p, tp), n + ': mission ' + k + ' objectives panel on screen'); if (k === 1) break; }
       await p.S(() => window.game.tick(8)); await p.waitForTimeout(400); await shoot(p, n, 'play' + k);
       const r = await p.evaluate(playToWin, k); await p.waitForTimeout(1200);
       const res = await p.S(() => ({ win: window.game.world.winner, note: document.querySelector('#match-stats .note')?.textContent || '', next: !!document.querySelector('#match-stats [data-ms=next]'), saved: JSON.parse(localStorage.getItem('inu-empires-story') || '{}') }));
-      c(r.status === 'won' && res.win === 'player' && res.saved.done && res.saved.done[k] > 0 && res.note.length > 40 && res.next === (k < 6), n + ': mission ' + k + ' played to a win in ' + r.time + ' s; outro shown, saved, ' + (k < 6 ? 'Next mission button' : 'no Next (chapter end)'));
+      c(r.status === 'won' && res.win === 'player' && res.saved.done && res.saved.done[k] > 0 && res.note.length > 40 && /★/.test(res.note) && res.saved.stars && res.saved.stars[k] >= 1 && res.next === (k < 6), n + ': mission ' + k + ' played to a win in ' + r.time + ' s; outro shown, saved, ' + (k < 6 ? 'Next mission button' : 'no Next (chapter end)'));
       await shoot(p, n, 'win' + k);
       if (k < 6) { await p.press('#match-stats [data-ms=next]'); }
     }
@@ -83,6 +83,8 @@ export default async function (argv) {
       await openTitle(p, srv.url); await menuTo(p, 'campaign');
       const after = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix'].map(id => document.getElementById(id).classList.contains('done') && !document.getElementById(id).classList.contains('locked')));
       c(after.every(Boolean), n + ': Campaign marks all six missions done and unlocked');
+      const stars = await p.S(() => ['btn-storyone', 'btn-storysix'].map(id => document.getElementById(id).querySelector('.tdone').textContent + '|' + document.getElementById(id).querySelector('.sn').dataset.stars));
+      c(stars.every(t => /★/.test(t)), n + ': Campaign shows each won mission\'s stars (' + stars.join(', ') + ')');
       // fail states: each mission can be lost
       for (const k of [1, 2, 3, 4, 5, 6]) {
         await p.goto(srv.url + (srv.url.includes('?') ? '&' : '?') + 'story=' + k); await p.waitForFunction(() => window.game.world && window.game.tutorial, null, { timeout: 15000 }); await p.press('#brief-start');

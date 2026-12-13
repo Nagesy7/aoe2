@@ -1,6 +1,7 @@
 // Story campaign, Chapter 1 "The Pack Road" (6 missions). Same runner as the tutorials (src/tutorial.js): set up on the existing
 // scenarios in sim.js, then only READ the world each step. Outside the five sim files, so the sim id does not change. Single player, never scored.
 // Unlocks: mission 1 is open; each win opens the next. Saved in localStorage 'inu-empires-story' (new key; nothing else touched).
+// Stars (cosmetic only, no rewards): 1 for the win, 1 for the mission's quick / skill goal, 1 for its bonus goal; best kept per mission in the same key.
 import { createWorld, addBuilding, spawnEnemy, addEnemyCamp } from './sim.js';
 import { runMission, alive, hall, clear } from './tutorial.js';
 export const STORY_KEY = 'inu-empires-story';
@@ -64,9 +65,21 @@ export const STORY = [
         { text: `Pull down the last den (${3 - Math.min(3, left)}/3 buildings)`, done: left === 0, hint: 'After the Chief falls, A-move onto the Dojo and the huts in the corner.' }]; },
     fail: (w) => !hall(w) ? 'Your Den Hall fell.' : null, failText: 'Fail: lose the Den Hall.' },
 ];
+// star goals per mission, read at the moment of victory (s = the stats summary)
+const STARS = {
+  1: [{ text: 'Win within 5:00', ok: (w, st, s) => s.time <= 300 }, { text: 'Bonus: no Worker Pup lost', ok: (w, st, s) => s.lost === 0 }],
+  2: [{ text: 'Win within 4:00', ok: (w, st, s) => s.time <= 240 }, { text: 'Bonus: lose 4 units or fewer', ok: (w, st, s) => s.lost <= 4 }],
+  3: [{ text: 'Win within 7:00', ok: (w, st, s) => s.time <= 420 }, { text: 'Bonus: lose no buildings', ok: (w, st, s) => s.buildingsLost === 0 }],
+  4: [{ text: 'Win within 8:00', ok: (w, st, s) => s.time <= 480 }, { text: 'Bonus: lose no buildings', ok: (w, st, s) => s.buildingsLost === 0 }],
+  5: [{ text: 'Defeat 10 raiders', ok: (w, st, s) => s.kills >= 10 }, { text: 'Bonus: Bazaar above half health', ok: (w, st) => { const b = w.buildings.find(b => b.id === st.data.bazaar); return !!b && b.hp >= b.maxHp / 2; } }],
+  6: [{ text: 'Win within 9:00', ok: (w, st, s) => s.time <= 540 }, { text: 'Bonus: lose 10 units or fewer', ok: (w, st, s) => s.lost <= 10 }] };
+export const starGoals = id => STARS[+id] || [];
+export function starsFor(id, w, st) { const s = st.stats.summary(w), got = [true, ...starGoals(id).map(g => !!g.ok(w, st, s))]; return { n: got.filter(Boolean).length, got }; }
+export const starText = n => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
 export const storyMission = id => STORY.find(m => m.id === +id) || null;
-export function loadStory(store = globalThis.localStorage) { try { const o = JSON.parse(store?.getItem(STORY_KEY) || '{}'); return { done: o && typeof o.done === 'object' && o.done ? o.done : {} }; } catch { return { done: {} }; } }
-export function saveStory(id, secs, store = globalThis.localStorage) { try { const p = loadStory(store); const prev = p.done[id]; p.done[id] = prev == null ? Math.round(secs) : Math.min(prev, Math.round(secs)); store?.setItem(STORY_KEY, JSON.stringify(p)); return p; } catch { return null; } }
+export function loadStory(store = globalThis.localStorage) { try { const o = JSON.parse(store?.getItem(STORY_KEY) || '{}'); const ok = v => v && typeof v === 'object' ? v : {}; return { ...ok(o), done: ok(o && o.done), stars: ok(o && o.stars) }; } catch { return { done: {}, stars: {} }; } }
+export function saveStory(id, secs, store = globalThis.localStorage, stars = 0) { try { const p = loadStory(store); const prev = p.done[id]; p.done[id] = prev == null ? Math.round(secs) : Math.min(prev, Math.round(secs)); if (stars) p.stars[id] = Math.max(p.stars[id] || 0, stars); store?.setItem(STORY_KEY, JSON.stringify(p)); return p; } catch { return null; } }
 export const unlocked = (id, store) => +id === 1 || loadStory(store).done[+id - 1] != null;
 export function startStory(id, store) { const m = storyMission(id); if (!m || !unlocked(id, store)) return null;
-  return runMission(m, { kind: 'story', label: `Chapter ${CHAPTER.id}, mission ${m.id} complete`, save: secs => saveStory(m.id, secs, store) }); }
+  let r = null; r = runMission(m, { kind: 'story', label: `Chapter ${CHAPTER.id}, mission ${m.id} complete`, save: secs => { const s = starsFor(m.id, r.world, r.state); r.state.stars = s; saveStory(m.id, secs, store, s.n); } });
+  r.state.starGoals = starGoals(m.id); return r; }

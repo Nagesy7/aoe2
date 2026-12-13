@@ -2,7 +2,7 @@
 // and wins unlock the next mission (saved under 'inu-empires-story'). Run: node tests/story.test.mjs
 import { stepTick, applyCommand, makeCommand } from '../src/sim.js';
 import { findSpot } from '../src/ai.js';
-import { STORY, startStory, loadStory, unlocked, STORY_KEY, CHAPTER } from '../src/story.js';
+import { STORY, startStory, loadStory, saveStory, unlocked, STORY_KEY, CHAPTER, starGoals, starsFor, starText } from '../src/story.js';
 import { loadProgress, TUT_KEY } from '../src/tutorial.js';
 import { SIM_ID } from '../src/sim-id.js';
 import { simId } from '../scripts/sim-id.mjs';
@@ -67,7 +67,13 @@ const trainArmy = w => { const rax = w.buildings.find(b => b.owner === 'player' 
 { const s = startStory(6, store); const c = s.world.units.find(u => u.id === s.state.data.chief); ok(!!c && c.owner === 'enemy' && c.maxHp === 180, 'mission 6: the Chief is a tougher enemy unit (set up in story.js, sim untouched)'); }
 { const s = startStory(3, store); s.world.buildings = s.world.buildings.filter(b => !(b.owner === 'player' && b.type === 'town_center')); stepTick(s.world); s.state.update(s.world);
   ok(s.state.status === 'lost' && /Defeat/.test(s.world.banner.text), 'mission 3 fails when the Den Hall falls'); }
+{ const sv = loadStory(store); ok([1, 2, 3, 4, 5, 6].every(i => sv.stars[i] >= 1 && sv.stars[i] <= 3), 'every won mission saved 1-3 stars (' + JSON.stringify(sv.stars) + ')'); }
+ok(STORY.every(m => starGoals(m.id).length === 2 && starGoals(m.id).some(g => /^Bonus/.test(g.text))), 'each mission has a skill star goal and an optional bonus goal');
+{ const s2 = mem(); s2.setItem(STORY_KEY, JSON.stringify({ done: { 1: 200, 2: 150 } })); const o = loadStory(s2); ok(o.done[1] === 200 && o.done[2] === 150 && JSON.stringify(o.stars) === '{}' && unlocked(3, s2), 'older saves without stars still load (progress kept, no stars yet)');
+  saveStory(1, 250, s2, 2); saveStory(1, 300, s2, 1); const o2 = loadStory(s2); ok(o2.stars[1] === 2 && o2.done[1] === 200 && o2.done[2] === 150, 'best stars and best time are kept; a worse replay never lowers them'); }
+{ const s3 = startStory(1, store); const st = starsFor(1, s3.world, s3.state); ok(st.got[0] === true && st.n >= 1 && starText(2) === '★★☆', 'star count = win + goals met; shown as ★★☆'); }
+ok(!/kibble|reward|prize|bones/i.test(JSON.stringify(STORY.map(m => starGoals(m.id).map(g => g.text)))), 'stars are cosmetic: no rewards, prizes, Bones or $KIBBLE attached');
 ok(store.getItem(TUT_KEY) === null && JSON.stringify(loadProgress(store)) === '{"done":{}}', 'story progress never touches the tutorial save key');
-{ const s = mem(); s.setItem(STORY_KEY, '{bad'); ok(JSON.stringify(loadStory(s)) === '{"done":{}}' && unlocked(1, s) && !unlocked(2, s), 'corrupt story save reads as empty: mission 1 open, never throws'); }
+{ const s = mem(); s.setItem(STORY_KEY, '{bad'); ok(JSON.stringify(loadStory(s)) === '{"done":{},"stars":{}}' && unlocked(1, s) && !unlocked(2, s), 'corrupt story save reads as empty: mission 1 open, never throws'); }
 ok(SIM_ID === '051a5632e1c996fb' && simId(new URL('../src/', import.meta.url)) === SIM_ID, 'sim id unchanged: 051a5632e1c996fb');
 console.log(fail ? `RESULT: ${fail} FAILED, ${pass} PASSED` : `RESULT: ALL ${pass} PASSED`); process.exit(fail ? 1 : 0);
