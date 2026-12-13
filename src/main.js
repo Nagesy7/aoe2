@@ -1,4 +1,8 @@
 import { mountPaidLinks } from './paidlinks.js';
+import { startMission, mission, loadProgress, MISSIONS } from './tutorial.js';
+import { createStats } from './stats.js';
+import { DIFFICULTIES, applyDifficulty, stepWithDifficulty, scored, loadDifficulty, saveDifficulty } from './difficulty.js';
+import { mountMatchUi } from './matchui.js';
 import { screenToWorld, worldToScreen, createWorld, TILE, pickAt, selectionInfo, clampCamera, getSelected,
   selectedUnits, selectedBuilding, popCount, popCap, RES_TYPES, BUILD_MENU, BUILDING_DEFS, UNIT_DEFS, missingFor, canAgeUp, canResearch, ageStatus, techsAt, TECHS, AGE_UPS, AGE_NAMES, isLocked, requiresText,
   stepTick, applyCommand, makeCommand, stateHash, TICK_DT, OWNERS, hyp } from './sim.js';
@@ -36,7 +40,7 @@ const loadPad = gp => (padP ||= import('./gamepad.js').then(m => { padMod = m; p
 addEventListener('gamepadconnected', e => { loadPad(e.gamepad).catch(err => console.warn('controller support unavailable', err)); });
 function padApi() {
   const own = o => o && o.owner === viewer();
-  return { inGame: () => !!world && !document.body.classList.contains('raid-open'),
+  return { inGame: () => !!world && !document.body.classList.contains('raid-open') && !matchUi.visible(),
     move: (x, y) => { mouse = { x, y, inside: false }; pointerMove(ui, x, y); refreshGhost(); updateCursor(); },
     primaryDown, primaryUp: (x, y) => primaryUp(x, y, null), secondary,
     // A = select or command: with own units (or an own trainer) selected, a target that is not one of ours gets the context command
@@ -50,13 +54,16 @@ function padApi() {
     pan: (dx, dy) => { cam.x += dx / Z; cam.y += dy / Z; clampCamera(cam, canvas.width, canvas.height, world); },
     openCommands: () => { if (getComputedStyle(cmdTab).display !== 'none' && !document.body.classList.contains('cmd-open')) cmdTab.click(); },
     focusables: () => [...document.querySelectorAll('#commands button')].filter(b => !b.disabled && b.offsetParent),
-    menu: () => window.game.menu, el: id => $(id), homeEl: () => document.querySelector('#inu-home, [data-inu-home], .inu-home') };
+    menu: () => matchUi.visible() ? matchUi.nav : window.game.menu, el: id => $(id), homeEl: () => document.querySelector('#inu-home, [data-inu-home], .inu-home') };
 }
 
 const loadAlive = () => aliveP ||= import('./alive.js').then(m => { alive = m.createAlive({ params, sfx: SFX, onChange: syncAlivePanel }); syncAlivePanel(); return alive; }).catch(e => { console.warn('alive layer unavailable', e); });
 window.BUILD_ID = document.querySelector('meta[name=build-id]')?.content || 'dev'; // stamped with the commit at deploy (scripts/ctl.mjs deploy)
 const $ = id => document.getElementById(id);
 let world = null, cam = { x: 0, y: 0 }, ui = createUi(), net = null, fog = null;
+let tut = null, mstats = null, diff = 'normal'; // Phase 1: tutorial state, post-match stats, skirmish difficulty (all outside the sim files)
+// single-player step: difficulty layer (vs computer only) -> sim step -> read-only stats / tutorial objectives
+const spStep = () => { stepWithDifficulty(world, diff, () => stepTick(world)); if (tut) tut.update(world); else mstats?.observe(world); };
 const keys = new Set(); addEventListener('blur', () => keys.clear());
 let mouse = { x: -1, y: -1, inside: false }, drag = null;
 let Z = 1; // touch pinch zoom: the canvas backing store is viewport/Z and CSS-stretched to the viewport (desktop Z=1: unchanged)
@@ -219,6 +226,10 @@ for (const k of ['sound', 'fx', 'weather']) $('opt-' + k).addEventListener('chan
 canvas.addEventListener('pointerdown', () => { if (!fxPanel.hidden) { fxPanel.hidden = true; fxBtn.setAttribute('aria-expanded', 'false'); fxBtn.classList.remove('active'); } });
 // ---- HUD / panels ----
 const shopNudge = mountPaidLinks();
+const matchUi = mountMatchUi();
+// results buttons reload into a fresh match (one game loop per page); ?art is kept
+const reloadTo = q => { const a = params.get('art'), qs = [q, a != null ? 'art=' + a : ''].filter(Boolean).join('&'); location.href = location.pathname + (qs ? '?' + qs : ''); };
+const resultNote = () => tut ? (tut.status === 'won' ? 'Tutorial ' + tut.id + ' saved as complete.' : 'Tip: ' + (tut.reason || '') + ' Try again.') : window.game.aiMode && !world?.spectate ? 'Difficulty: ' + DIFFICULTIES[diff].name + (scored(diff) ? '' : ' (practice, not scored)') : '';
 const bannerEl = $('banner'), hud = $('hud'), infoEl = $('info'), cmdEl = $('commands'), msgEl = $('msg'), netEl = $('net'), stallEl = $('stall'), desyncEl = $('desync');
 let lastCmd = '';
 const cmdTab = $('cmdtab'); cmdTab.addEventListener('click', () => { const o = document.body.classList.toggle('cmd-open'); cmdTab.setAttribute('aria-expanded', o); });
@@ -239,7 +250,11 @@ function updateHud() {
   hud.innerHTML = '<span id="brand">Inu Empires</span>' + RES_TYPES.map(r => `<span id="res-${r}" class="res" title="${r[0].toUpperCase() + r.slice(1)}"><i aria-hidden="true">${RES_ICON[r]}</i><span class="lbl">${r[0].toUpperCase() + r.slice(1)}: </span>${world.stockpile[r]}</span>`).join('') +
     `<span id="pop" class="res ${pop >= cap ? 'capped' : ''}" title="Population"><i aria-hidden="true">🐾</i><span class="lbl">Pop </span>${pop}/${cap}</span>` + (net ? `<span id="side" class="${net.me ? 'p2' : 'p1'}">Player ${net.me + 1} (${net.me ? 'Red' : 'Blue'})</span>` : '') + `<span id="age">${AGE_NAMES[world.age]}</span>` + (world.players?.[viewer()]?.civ ? `<span id="civ">${CIVS[world.players[viewer()].civ].name}</span>` : '');
   bannerEl.textContent = world.banner ? world.banner.text : ''; bannerEl.style.display = world.banner ? 'block' : 'none';
-  shopNudge.tick(world, { lobby: ($('lobby').style.display !== 'none' && $('lobby').style.display !== '') || $('menu').style.display === 'flex' });
+  const inLobby = ($('lobby').style.display !== 'none' && $('lobby').style.display !== '') || $('menu').style.display === 'flex';
+  shopNudge.tick(world, { lobby: inLobby });
+  matchUi.tut(tut); matchUi.results(world, { lobby: inLobby, summary: () => mstats.summary(world, viewer()), note: resultNote(),
+    tutorial: tut ? { id: tut.id, won: tut.status === 'won', next: mission(tut.id + 1) ? tut.id + 1 : null } : null,
+    onMenu: () => reloadTo(''), onRetry: () => reloadTo('tutorial=' + tut.id), onNext: () => reloadTo('tutorial=' + (tut.id + 1)) });
   msgEl.textContent = world.message ? breedText(world.message.text) : ''; msgEl.style.display = world.message ? 'block' : 'none';
   const info = selectionInfo(world);
   infoEl.style.display = info ? 'block' : 'none';
@@ -292,14 +307,18 @@ function updateHud() {
 }
 
 // ---- game start ----
-function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai = null, sp = null } = {}) {
+function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai = null, sp = null, tutorial = null } = {}) {
   // sp: a Campaign scenario picked on the title menu ({ raids, scenario, civ }); without it the URL params decide (legacy ?enemy= / ?raids= / ?scenario=)
-  world = mp || ai ? createWorld({ mp: true, seed }) : sp ? createWorld({ enemy: true, raids: !!sp.raids, scenario: sp.scenario || null }) : createWorld({ enemy: params.get('enemy') !== '0', raids: params.get('raids') === '1', scenario: params.get('scenario') });
+  tut = null; diff = 'normal'; let tutWorld = null;
+  if (tutorial && mission(tutorial)) { const t = startMission(tutorial); tut = t.state; tutWorld = t.world; sp = { civ: sp?.civ || $('civ').value }; }
+  world = tut ? tutWorld : mp || ai ? createWorld({ mp: true, seed }) : sp ? createWorld({ enemy: true, raids: !!sp.raids, scenario: sp.scenario || null }) : createWorld({ enemy: params.get('enemy') !== '0', raids: params.get('raids') === '1', scenario: params.get('scenario') });
   if (sp && CIVS[sp.civ]) world.players.player.civ = sp.civ;
   if (mp && cfg.civs) OWNERS.forEach((o, i) => { if (CIVS[cfg.civs[i]]) world.players[o].civ = cfg.civs[i]; });
   if (mp) world.victory = true; // online 1v1 ends by conquest too (Den Halls + Fortresses destroyed), same rule as vs computer; kibble-pay's replay sets it the same way
   if (ai) { setupComputers(world, ai.spectate ? { player: ai.civ, enemy: ai.enemy } : { enemy: ai.enemy }); world.players.player.civ = ai.civ; world.viewer = 'player'; window.game.aiMode = true;
-    world.spectate = !!ai.spectate; fog = { explored: new Uint8Array(world.width * world.height), seenBuildings: new Set() }; }
+    world.spectate = !!ai.spectate; fog = { explored: new Uint8Array(world.width * world.height), seenBuildings: new Set() };
+    if (!ai.spectate) { diff = DIFFICULTIES[ai.difficulty] ? ai.difficulty : 'normal'; applyDifficulty(world, diff); } }
+  mstats = tut ? tut.stats : createStats(world);
   ui = createUi();
   // Kibble Kennel cosmetics: render-only loadouts per owner. Never passed to the sim; opponents get ids + name via the lobby.
   const meO = mp ? OWNERS[me] : 'player', themO = OWNERS.find(o => o !== meO);
@@ -316,12 +335,13 @@ function startGame({ mp = false, seed = 1, me = 0, cfg = {}, session = null, ai 
   const tc = world.buildings.find(b => b.type === 'town_center' && b.owner === viewer());
   const c = mp || ai ? { x: tc.x + 2, y: tc.y + 2 } : { x: 34, y: 34 };
   cam.x = c.x * TILE - canvas.width / 2; cam.y = c.y * TILE - canvas.height / 2; clampCamera(cam, canvas.width, canvas.height, world);
-  Object.assign(window.game, { world, cam, ui, mode: mp ? 'mp' : ai ? 'ai' : 'sp' });
+  Object.assign(window.game, { world, cam, ui, mode: mp ? 'mp' : ai ? 'ai' : 'sp', tutorial: tut, stats: () => mstats && mstats.summary(world, viewer()), difficulty: diff });
   document.body.classList.add('ingame');
   for (const id of ['menu', 'lobby', 'title-bg', 'title-art']) $(id).style.display = 'none';
   last = performance.now(); matchRep = { t0: performance.now(), done: false, mode: mp ? 'mp' : ai && !ai.spectate ? 'ai' : 'sp', win: null, lockstep: mp ? [] : null, spectate: !!world.spectate };
   // One Inu Score: a signed start ticket now (signed-in players only), the recorded inputs at the end; kibble-pay replays them.
-  if (matchRep.mode === 'ai') matchRep.ticketP = startTicket(kibblePay(), { mode: 'ai', seed, civ: ai.civ, enemy: ai.enemy });
+  // Easy / Hard change the match away from the rules the server replays: honest practice, never scored (no ticket asked for)
+  if (matchRep.mode === 'ai') matchRep.ticketP = scored(diff) ? startTicket(kibblePay(), { mode: 'ai', seed, civ: ai.civ, enemy: ai.enemy }) : Promise.resolve({ ok: false, reason: DIFFICULTIES[diff].name + ' difficulty is practice; only Normal is scored' });
   else if (mp) matchRep.ticketP = startTicket(kibblePay(), { mode: 'mp', seed, civs: cfg.civs || [null, null], me });
   loadAlive();
   requestAnimationFrame(frame);
@@ -354,13 +374,13 @@ function frame(now) {
   if (mouse.inside && !drag && !ui.press) { if (mouse.x < EDGE) dx--; if (mouse.x > innerWidth - EDGE) dx++; if (mouse.y < EDGE) dy--; if (mouse.y > innerHeight - EDGE) dy++; }
   if (dx || dy) { cam.x += dx * PAN * dt; cam.y += dy * PAN * dt; clampCamera(cam, canvas.width, canvas.height, world); }
   // fixed 20 Hz simulation ticks
-  if (!net) { acc += dt; let n = 0; while (acc >= TICK_DT && n++ < 8) { snapPrev(); stepTick(world); acc -= TICK_DT; noteWin(); } if (world.computers && !world.spectate) { fog = computeFog(world, viewer(), fog); window.game.fog = fog; } }
+  if (!net) { acc += dt; let n = 0; while (acc >= TICK_DT && n++ < 8) { snapPrev(); spStep(); acc -= TICK_DT; noteWin(); } if (world.computers && !world.spectate) { fog = computeFog(world, viewer(), fog); window.game.fog = fog; } }
   else {
     acc += real * net.speed; let n = 0, stalled = false;
     while (acc >= TICK_DT && n < 12) {
       const cmds = net.ls.next(); if (!cmds) { stalled = true; break; }
       if (matchRep?.lockstep && !matchRep.win) for (const c of cmds) matchRep.lockstep.push([world.tick, c.player, c.seq ?? 0, c.type, c.args]);
-      snapPrev(); stepTick(world, cmds); acc -= TICK_DT; n++; noteWin();
+      snapPrev(); stepTick(world, cmds); mstats?.observe(world); acc -= TICK_DT; n++; noteWin();
       const h = stateHash(world); if (world.tick % net.ls.hashEvery === 0) net.hashes.push([world.tick, h]); net.ls.hash(world.tick, h);
     }
     if (stalled) { acc = Math.min(acc, TICK_DT); net.stallMs += real * 1000; net.stalledTotalMs += real * 1000;
@@ -372,7 +392,7 @@ function frame(now) {
 }
 // Automation hook: read-only state access + time advance in single player (proof scripts must not use it to issue orders).
 window.game = { sim: SIM, world: null, cam, ui, selectionInfo, pickAt, toScreen: (x, y) => { const q = worldToScreen(x, y, cam); return { x: q.x * Z, y: q.y * Z }; }, zoom: () => Z, toWorld,
-  tick: (s) => { if (net) throw new Error('no fast-forward in multiplayer'); const n = Math.round(s / TICK_DT); for (let i = 0; i < n; i++) { stepTick(world); noteWin(); } render(ctx, world, cam, ui); updateHud(); },
+  tick: (s) => { if (net) throw new Error('no fast-forward in multiplayer'); const n = Math.round(s / TICK_DT); for (let i = 0; i < n; i++) { spStep(); noteWin(); } render(ctx, world, cam, ui); updateHud(); },
   matchRep: () => matchRep,
   stateHash: () => world && stateHash(world),
   getSelected: () => getSelected(world), sfx: SFX, get alive() { return alive; }, loadAlive, minimap, touchTips, loop, touch: { ...touchUi }, buildTabOf: t => Object.keys(BUILD_TABS).find(k => BUILD_TABS[k].items.includes(t)) || null };
@@ -405,6 +425,14 @@ function openSession(role, code) {
 $('btn-sp').onclick = () => startGame({ sp: { civ: $('civ').value } });
 $('btn-raids').onclick = () => startGame({ sp: { civ: $('civ').value, raids: true } });
 $('btn-headstart').onclick = () => startGame({ sp: { civ: $('civ').value, scenario: 'skirmish' } });
+// Campaign > tutorial missions 1-3 (src/tutorial.js); a check marks the ones finished on this device
+const TUT_BTN = { 1: 'btn-tutone', 2: 'btn-tuttwo', 3: 'btn-tutthree' };
+const markTutorials = () => { const done = loadProgress().done; for (const m of MISSIONS) { const b = $(TUT_BTN[m.id]); if (!b) continue; b.onclick = () => startGame({ tutorial: m.id, sp: { civ: $('civ').value } });
+  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : ''; b.classList.toggle('done', done[m.id] != null); } };
+markTutorials();
+// Skirmish difficulty (remembered; Normal is the scored default)
+$('ai-diff').innerHTML = Object.entries(DIFFICULTIES).map(([k, d]) => '<option value="' + k + '" title="' + d.desc + '">' + d.name + '</option>').join('');
+$('ai-diff').value = DIFFICULTIES[params.get('difficulty')] ? params.get('difficulty') : loadDifficulty(); $('ai-diff').onchange = () => saveDifficulty($('ai-diff').value);
 // Clan picker (free for everyone; Kibble only buys cosmetics) + skirmish vs the computer.
 $('civ').innerHTML = CIV_IDS.map(id => `<option value="${id}">${CIVS[id].name} — ${CIVS[id].style}</option>`).join('');
 $('ai-civ').innerHTML = CIV_IDS.map(id => `<option value="${id}">${CIVS[id].name}</option>`).join('');
@@ -413,7 +441,7 @@ const showCiv = () => { $('civ-info').textContent = CIVS[$('civ').value].traits.
 window.game.civCards = mountCivCards($('civ-cards'), { owned: kibbleState().owned || [], selected: $('civ').value, variant: UI_VARIANT, onPick: id => { $('civ').value = id; showCiv(); } });
 addEventListener('empires:kennel', () => { if (ui && ui.cosmetics && world && !world.spectate) { const o = net ? world.viewer : 'player'; ui.cosmetics[o] = myLoadout(); } });
 addEventListener('empires:wallet', () => { $('civ-cards').innerHTML = ''; window.game.civCards = mountCivCards($('civ-cards'), { owned: kibbleState().owned || [], selected: $('civ').value, variant: UI_VARIANT, onPick: id => { $('civ').value = id; showCiv(); } }); });
-$('btn-ai').onclick = () => startGame({ ai: { civ: $('civ').value, enemy: $('ai-civ').value }, seed: +(params.get('seed') || 7) });
+$('btn-ai').onclick = () => startGame({ ai: { civ: $('civ').value, enemy: $('ai-civ').value, difficulty: $('ai-diff').value }, seed: +(params.get('seed') || 7) });
 $('btn-host').onclick = () => openSession('host', newRoomCode());
 $('btn-join').onclick = () => { const code = $('join-code').value.trim().toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(code)) { $('menu-err').textContent = 'Enter the room code shown to the host'; return; } openSession('guest', code); };
 $('btn-ready').onclick = () => { session.cos = loadoutWire(); session.setReady(!session.ready); };
@@ -438,7 +466,8 @@ const padStore = () => { try { const o = JSON.parse(localStorage.getItem('inu-pa
 window.game.menu = initMenu({ kibble: () => kibbleState(), equip: id => equipCosmetic(id), renderShop, shopClick, tier: () => tierNow(), openKibble: tab => openKibblePanel(tab), alive: () => aliveSettings(), setAlive: setAliveOpt,
   pad: () => pad, padSettings: () => pad ? pad.settings : padStore(), setDeadzone: v => { if (pad) pad.set({ deadzone: v }); else try { localStorage.setItem('inu-pad', JSON.stringify({ ...padStore(), deadzone: v })); } catch {} } });
 // Legacy / direct single-player URLs (?enemy=, ?scenario=, ?raids=, ?play=sp) skip the menu.
-if (params.get('play') === 'ai' || params.get('play') === 'watch') startGame({ ai: { civ: $('civ').value, enemy: $('ai-civ').value, spectate: params.get('play') === 'watch' }, seed: +(params.get('seed') || 7) });
+if (params.get('play') === 'ai' || params.get('play') === 'watch') startGame({ ai: { civ: $('civ').value, enemy: $('ai-civ').value, spectate: params.get('play') === 'watch', difficulty: $('ai-diff').value }, seed: +(params.get('seed') || 7) });
+else if (params.get('tutorial') && mission(params.get('tutorial'))) startGame({ tutorial: +params.get('tutorial'), sp: { civ: $('civ').value } });
 else if (['enemy', 'scenario', 'raids'].some(k => params.has(k)) || params.get('play') === 'sp') startGame();
 else { $('menu').style.display = 'flex'; $('title-bg').style.display = 'block';
   if (ART_ON) { document.body.classList.add('menu-art'); $('title-art').style.display = 'block'; window.game.titleArt = mountTitleArt($('title-art')); }

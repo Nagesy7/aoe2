@@ -58,10 +58,16 @@ check(hi.seed === gi.seed, `same map seed on both (${hi.seed})`);
 const S = (p, fn, a) => p.evaluate(fn, a);
 const scr = (p, x, y) => p.evaluate(([x, y]) => window.game.toScreen(x, y), [x, y]);
 const onScreen = async (p, x, y, m = 90) => { const s = await scr(p, x, y); return s.x > m && s.y > 60 && s.x < 1280 - m && s.y < 760 - 170; };
+// pan with the arrow keys until the point is on screen. Each key is HELD until the page has drawn at least 2 frames: the camera pans
+// per rendered frame, so a fixed 70 ms tap could land between frames on a loaded machine and move nothing (then the click went off-screen).
 const panTo = async (p, x, y) => { await p.mouse.move(640, 380);
-  for (let i = 0; i < 80 && !(await onScreen(p, x, y)); i++) { const s = await scr(p, x, y);
+  for (let i = 0; i < 200 && !(await onScreen(p, x, y)); i++) { const s = await scr(p, x, y);
     const keys = [s.x < 300 ? 'ArrowLeft' : s.x > 980 ? 'ArrowRight' : null, s.y < 200 ? 'ArrowUp' : s.y > 520 ? 'ArrowDown' : null].filter(Boolean);
-    for (const k of keys) await p.keyboard.down(k); await p.waitForTimeout(70); for (const k of keys) await p.keyboard.up(k); } };
+    const f0 = await p.evaluate(() => window.game.loop.frames);
+    for (const k of keys) await p.keyboard.down(k);
+    await p.waitForFunction(f => window.game.loop.frames >= f + 2, f0, { timeout: 5000 * T }).catch(() => {}); await p.waitForTimeout(40);
+    for (const k of keys) await p.keyboard.up(k); }
+  if (!(await onScreen(p, x, y))) log('  panTo: (' + x + ',' + y + ') still off screen, cam ' + JSON.stringify(await p.evaluate(() => window.game.cam))); };
 const click = async (p, x, y, button = 'left') => { await panTo(p, x, y); const s = await scr(p, x, y); await p.mouse.click(s.x, s.y, { button }); await p.waitForTimeout(60); };
 const mine = (p, f) => S(p, f);
 const myUnits = p => S(p, () => { const w = window.game.world; return w.units.filter(u => u.owner === w.viewer).map(u => ({ id: u.id, type: u.type, x: u.x, y: u.y, state: u.state })); });

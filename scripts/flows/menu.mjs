@@ -24,8 +24,8 @@ export default async function (argv) {
   // Campaign -> clan select + scenarios; story campaign is honest 'Coming soon'
   await p.press('#m-campaign'); let pg = await page(p); c(pg.page === 'setup' && pg.mode === 'campaign', `tap Campaign -> clan select (campaign) ${JSON.stringify(pg)}`);
   const camp = await p.S(() => ({ soon: document.querySelector('#pg-setup .mode[data-mode=campaign] .soon').textContent, cards: document.querySelectorAll('#civ-cards .civ-card').length, scen: [...document.querySelectorAll('#pg-setup .mode[data-mode=campaign] button')].filter(b => b.offsetParent).map(b => b.id) }));
-  c(/Coming soon/.test(camp.soon) && !/mission \d/i.test(camp.soon), `story campaign marked "Coming soon", no fake missions ("${camp.soon.replace(/\s+/g, ' ')}")`);
-  c(camp.cards === 6 && camp.scen.join() === 'btn-sp,btn-raids,btn-headstart', `6 clan cards + existing scenarios ${camp.scen.join(', ')}`);
+  c(/story campaign is coming/i.test(camp.soon) && /Tutorial missions 1–3 are open/.test(camp.soon) && /no missions yet/.test(camp.soon), `story campaign honestly 'coming', tutorials 1-3 open, no fake story missions ("${camp.soon.replace(/\s+/g, ' ')}")`);
+  c(camp.cards === 6 && camp.scen.join() === 'btn-tutone,btn-tuttwo,btn-tutthree,btn-sp,btn-raids,btn-headstart', `6 clan cards + existing scenarios ${camp.scen.join(', ')}`);
   await p.press('#civ-cards .civ-card[data-civ=kai]'); c(await p.inputValue('#menu #civ') === 'kai' && /Infantry/.test(await p.locator('#civ-info').innerText()), 'tap Kai Brindles card picks it, blurb shows its traits');
   if (shots) await shot(p, S_('campaign-844x390'));
   await p.press('#pg-setup .mback'); pg = await page(p); c(pg.page === 'home', 'Back -> main menu');
@@ -161,7 +161,7 @@ export default async function (argv) {
   c((await page(p)).focus === 'set-deadzone' && dz1 > dz0, `D-pad right on the deadzone slider raises it (${dz0} -> ${dz1})`); await tap(B.left);
   await tap(B.b); for (let i = 0; i < 6 && (await page(p)).focus !== 'm-skirmish'; i++) await tap(B.up); pg = await page(p); c(pg.page === 'home' && pg.focus === 'm-skirmish', `B back to home, D-pad to Skirmish (${pg.focus})`); await tap(B.a); pg = await page(p); c(pg.page === 'setup' && pg.mode === 'skirmish' && pg.focus === 'shiba', `A on Skirmish -> clan select, focus on Shiba (${pg.page}/${pg.mode}/${pg.focus})`);
   await tap(B.down); pg = await page(p); await tap(B.a); const picked = await p.inputValue('#menu #civ'); c(picked === pg.focus && picked !== 'shiba', `D-pad + A picks a clan (${picked})`);
-  const path = []; for (let i = 0; i < 6 && (await page(p)).focus !== 'btn-ai'; i++) { const f = (await page(p)).focus; path.push(f); await tap(f === 'ai-civ' || f === 'civ' ? B.down : B.right); }
+  const path = []; for (let i = 0; i < 6 && (await page(p)).focus !== 'btn-ai'; i++) { const f = (await page(p)).focus; path.push(f); await tap(f === 'ai-civ' || f === 'civ' || f === 'ai-diff' ? B.down : B.right); }
   pg = await page(p); c(pg.focus === 'btn-ai', `D-pad reaches Start Skirmish (${path.join(' > ')} > ${pg.focus})`); await tap(B.a); await p.waitForFunction(() => window.game.world);
   c(await p.S(() => window.game.world.players.player.civ) === picked, `A starts the skirmish as ${picked}`);
   c(!p.errors.length, `pad: no page errors ${p.errors.join(' | ')}`); await p.context().close();
