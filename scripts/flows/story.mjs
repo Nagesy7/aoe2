@@ -1,4 +1,4 @@
-// Story Chapter 1 "The Pack Road" in a real browser: Campaign header clears the Connect Wallet pill, unlock order, briefing pauses the
+// Story Chapter 1 "The Pack Road" (6 missions) in a real browser: Campaign header clears the Connect Wallet pill, unlock order, briefing pauses the
 // mission, each mission played through to a win with normal commands (same scripted player as tests/story.test.mjs), and each one failed.
 // Usage: ctl run story [--url U] [--shots DIR] [--prefix campaign-after-]
 import { mkdirSync } from 'node:fs'; import { join } from 'node:path';
@@ -21,8 +21,22 @@ async function playToWin(id) {
       if (rax && rax.queue.length < 2) cmd('train', { id: rax.id, unit: 'spearman' }); if (br && br.queue.length < 2) cmd('train', { id: br.id, unit: 'archer' });
       const a = army(); if (a.length < 14 && w.time < 240) return;
       const foe = w.units.filter(u => u.owner === 'enemy' && !u.dead).sort((p, q) => Math.hypot(p.x - 20, p.y - 20) - Math.hypot(q.x - 20, q.y - 20))[0] || w.buildings.find(b => b.owner === 'enemy');
+      const go = a.filter(u => u.state === 'idle'); if (foe && go.length) cmd('order', { ids: go.map(u => u.id), x: foe.x + (foe.size ? foe.size / 2 : 0), y: foe.y + (foe.size ? foe.size / 2 : 0), amove: true }); },
+    4() { const vil = w.units.filter(u => u.owner === 'player' && u.type === 'villager' && !u.dead);
+      const node = res => w.resources.filter(n => n.res === res && n.amount > 0).sort((a, b) => Math.hypot(a.x - 34, a.y - 34) - Math.hypot(b.x - 34, b.y - 34))[0];
+      if (!plan.started) { plan.started = 1; const g = node('gold'), s = ai.findSpot(w, 'player', 'mining_camp', { x: Math.round(g.x), y: Math.round(g.y) }, 2, 6); cmd('build', { type: 'mining_camp', tx: s[0], ty: s[1], ids: [vil[0].id] });
+        const t = ai.findSpot(w, 'player', 'watch_tower', { x: 29, y: 29 }, 1, 6); cmd('build', { type: 'watch_tower', tx: t[0], ty: t[1], ids: [vil[1].id] }); }
+      vil.forEach((u, i) => { if (u.state === 'idle') { const n = node(i % 2 ? 'stone' : 'gold'); cmd('order', { ids: [u.id], x: n.x, y: n.y }); } });
+      trainArmy(); defend(32, 32, 18); },
+    5() { trainArmy(); const foe = defend(26, 28, 18); if (!foe) { const go = army().filter(u => u.state === 'idle' && Math.hypot(u.x - 27, u.y - 30) > 5); if (go.length) cmd('order', { ids: go.map(u => u.id), x: 27.5, y: 31.5 }); } },
+    6() { trainArmy(); const a = army(); if (a.length < 16 && w.time < 300) { defend(32, 32, 14); return; }
+      const chief = w.units.find(u => u.id === st.data.chief && !u.dead), foe = chief || w.units.filter(u => u.owner === 'enemy' && !u.dead).sort((p, q) => Math.hypot(p.x - 20, p.y - 20) - Math.hypot(q.x - 20, q.y - 20))[0] || w.buildings.find(b => b.owner === 'enemy');
       const go = a.filter(u => u.state === 'idle'); if (foe && go.length) cmd('order', { ids: go.map(u => u.id), x: foe.x + (foe.size ? foe.size / 2 : 0), y: foe.y + (foe.size ? foe.size / 2 : 0), amove: true }); } };
-  while (st.status === 'playing' && w.time < 1200) { plan[id](); g.tick(2); }
+  function defend(cx, cy, r) { const foe = w.units.filter(u => u.owner === 'enemy' && !u.dead && Math.hypot(u.x - cx, u.y - cy) < r).sort((p, q) => Math.hypot(p.x - cx, p.y - cy) - Math.hypot(q.x - cx, q.y - cy))[0]; const go = army().filter(u => u.state === 'idle');
+    if (foe && go.length) cmd('order', { ids: go.map(u => u.id), x: foe.x, y: foe.y, amove: true }); return foe; }
+  function trainArmy() { const rax = w.buildings.find(b => b.owner === 'player' && b.type === 'barracks'), br = w.buildings.find(b => b.owner === 'player' && b.type === 'archery_range');
+    if (rax && rax.queue.length < 2) cmd('train', { id: rax.id, unit: 'spearman' }); if (br && br.queue.length < 2) cmd('train', { id: br.id, unit: 'archer' }); }
+  while (st.status === 'playing' && w.time < 1500) { plan[id](); g.tick(2); }
   return { status: st.status, time: Math.round(w.time) };
 }
 export default async function (argv) {
@@ -41,12 +55,12 @@ export default async function (argv) {
     c(on(p, hd) && !hit(hd, wp) && !hit(hd, hb), n + ': "Story: The Pack Road" header clear of the Connect Wallet pill and home button (header ' + hd + ', pill ' + wp + ', home ' + hb + ')');
     const copy = await p.S(() => document.querySelector('#pg-setup .chap').textContent);
     c(/The Pack Road/.test(copy) && !/coming|no missions yet/i.test(copy), n + ': campaign copy is honest (' + copy + ')');
-    const lk = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree'].map(id => document.getElementById(id).classList.contains('locked')));
-    c(lk.join() === 'false,true,true', n + ': fresh save: mission 1 open, 2 and 3 locked (' + lk + ')');
-    for (const id of ['btn-storyone', 'btn-storytwo', 'btn-storythree']) { await p.locator('#' + id).scrollIntoViewIfNeeded(); c(on(p, await box(p, '#' + id)), n + ': #' + id + ' on screen'); }
+    const lk = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix'].map(id => document.getElementById(id).classList.contains('locked')));
+    c(lk.join() === 'false,true,true,true,true,true', n + ': fresh save: mission 1 open, 2-6 locked (' + lk + ')');
+    for (const id of ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix']) { await p.locator('#' + id).scrollIntoViewIfNeeded(); c(on(p, await box(p, '#' + id)), n + ': #' + id + ' on screen'); }
     await p.S(() => { document.getElementById('menu').scrollTop = 0; }); await shoot(p, n, 'campaign');
     await p.press('#btn-storytwo'); await p.waitForTimeout(400); c(await p.S(() => !window.game.tutorial), n + ': a locked mission does not start');
-    for (const k of [1, 2, 3]) {
+    for (const k of [1, 2, 3, 4, 5, 6]) {
       if (k === 1) await p.press('#btn-storyone'); // later missions arrive via the Next mission button (page reload to ?story=k)
       await p.waitForFunction(() => window.game.world && window.game.tutorial && document.getElementById('story-brief') && !document.getElementById('story-brief').hidden, null, { timeout: 15000 });
       await p.waitForTimeout(1200);
@@ -61,18 +75,18 @@ export default async function (argv) {
       await p.S(() => window.game.tick(8)); await p.waitForTimeout(400); await shoot(p, n, 'play' + k);
       const r = await p.evaluate(playToWin, k); await p.waitForTimeout(1200);
       const res = await p.S(() => ({ win: window.game.world.winner, note: document.querySelector('#match-stats .note')?.textContent || '', next: !!document.querySelector('#match-stats [data-ms=next]'), saved: JSON.parse(localStorage.getItem('inu-empires-story') || '{}') }));
-      c(r.status === 'won' && res.win === 'player' && res.saved.done && res.saved.done[k] > 0 && res.note.length > 40 && res.next === (k < 3), n + ': mission ' + k + ' played to a win in ' + r.time + ' s; outro shown, saved, ' + (k < 3 ? 'Next mission button' : 'no Next (chapter end)'));
+      c(r.status === 'won' && res.win === 'player' && res.saved.done && res.saved.done[k] > 0 && res.note.length > 40 && res.next === (k < 6), n + ': mission ' + k + ' played to a win in ' + r.time + ' s; outro shown, saved, ' + (k < 6 ? 'Next mission button' : 'no Next (chapter end)'));
       await shoot(p, n, 'win' + k);
-      if (k < 3) { await p.press('#match-stats [data-ms=next]'); }
+      if (k < 6) { await p.press('#match-stats [data-ms=next]'); }
     }
     if (n !== '750x342') {
       await openTitle(p, srv.url); await menuTo(p, 'campaign');
-      const after = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree'].map(id => document.getElementById(id).classList.contains('done') && !document.getElementById(id).classList.contains('locked')));
-      c(after.every(Boolean), n + ': Campaign marks all three missions done and unlocked');
+      const after = await p.S(() => ['btn-storyone', 'btn-storytwo', 'btn-storythree', 'btn-storyfour', 'btn-storyfive', 'btn-storysix'].map(id => document.getElementById(id).classList.contains('done') && !document.getElementById(id).classList.contains('locked')));
+      c(after.every(Boolean), n + ': Campaign marks all six missions done and unlocked');
       // fail states: each mission can be lost
-      for (const k of [1, 2, 3]) {
+      for (const k of [1, 2, 3, 4, 5, 6]) {
         await p.goto(srv.url + (srv.url.includes('?') ? '&' : '?') + 'story=' + k); await p.waitForFunction(() => window.game.world && window.game.tutorial, null, { timeout: 15000 }); await p.press('#brief-start');
-        await p.S(k => { const w = window.game.world, st = window.game.tutorial; if (k === 1) { const u = w.units.find(u => u.id === st.data.lost[0]); w.units = w.units.filter(x => x !== u); } else w.buildings = w.buildings.filter(b => !(b.owner === 'player' && b.type === 'town_center')); window.game.tick(1); }, k);
+        await p.S(k => { const w = window.game.world, st = window.game.tutorial; if (k === 1) { const u = w.units.find(u => u.id === st.data.lost[0]); w.units = w.units.filter(x => x !== u); } else if (k === 5) w.buildings = w.buildings.filter(b => b.id !== st.data.bazaar); else w.buildings = w.buildings.filter(b => !(b.owner === 'player' && b.type === 'town_center')); window.game.tick(1); }, k);
         await p.waitForTimeout(800);
         const f = await p.S(() => ({ st: window.game.tutorial.status, retry: !!document.querySelector('#match-stats [data-ms=retry]'), note: document.querySelector('#match-stats .note')?.textContent || '' }));
         c(f.st === 'lost' && f.retry && /Try again/.test(f.note), n + ': mission ' + k + ' fail state: defeat screen with Retry (' + f.note + ')');

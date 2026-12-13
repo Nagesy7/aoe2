@@ -68,12 +68,16 @@ Each row: where the feature lives, which headless test covers it, and which brow
 | **Post-match stats** on Victory / Defeat (single player, vs computer, online): time, units trained, units lost, enemy units defeated, buildings built, enemy buildings destroyed, resources gathered (with food / wood / gold / stone). Read-only observer after each step (deaths from `world.deaths`; gathered = loads dropped at a drop site). Right-hand panel, clear of the banner, the 'Not scored' line and the shop nudge (the nudge shifts left on phones while the panel is up); in-match touch controls hide on the result screen. Controller: D-pad moves between the buttons, A presses, B = Main menu. | `src/stats.js`, `src/matchui.js` | `tests/tutorial.test.mjs` (stats fields and counts) | phase1 |
 
 ## Story campaign: The Pack Road, Chapter 1 (Phase 2)
-- Campaign ▸ "📖 Story: The Pack Road" lists 3 original story missions (src/story.js), run by the same mission runner as the tutorials (runMission in src/tutorial.js). Nothing in the five sim files changed (sim id 051a5632e1c996fb).
+- Campaign ▸ "📖 Story: The Pack Road" lists 6 original story missions (src/story.js), run by the same mission runner as the tutorials (runMission in src/tutorial.js). Nothing in the five sim files changed (sim id 051a5632e1c996fb).
   1. **Lost in the Storm**: bring 3 lost Worker Pups home, build a Granary, gather 150 food. Fail: a lost pup dies or the Den Hall falls.
   2. **Fangs at the Ford**: the Rust Fang raiders attack in two waves; defeat 6 raiders and survive both waves. Fail: the Den Hall falls.
   3. **The Rust Fang Camp**: raise a war band and destroy the 3 camp buildings. Fail: the Den Hall falls.
+  4. **Stones for the Watch**: build a Dig Site, gather 100 stone and 100 gold, raise a Lookout Tower (raids from 2:30). Fail: the Den Hall falls.
+  5. **Hold the Bazaar**: keep the merchants' Bazaar (and the Den Hall) standing for 4:00 of raids. Fail: either is destroyed.
+  6. **The Rust Fang Chief**: defeat the Chief (a tougher Red Fang, set up in story.js) and pull down the last den's 3 buildings. Ends the Chapter 1 arc. Fail: the Den Hall falls.
 - Each mission opens with a briefing (intro text, goal, fail rule) and the map waits until **Start mission**; the win screen shows the outro and a **Next mission** button; a loss shows **Retry**. URL: ?story=N (only once unlocked).
 - Unlocks: mission 1 is open, each win opens the next. Saved per device in localStorage **inu-empires-story** ({done:{id:seconds}}); tutorial and other saves are untouched. Single player, never scored, no $KIBBLE involved.
-- Phones: the campaign column starts below the Connect Wallet pill and shows title-only tiles (lock 🔒 / done ✓ marks) so all 9 entries fit 750x342 without scrolling.
+- Phones: the campaign column starts below the Connect Wallet pill and shows title-only tiles (lock 🔒 / done ✓ marks) so all entries fit 750x342 without scrolling.
 - Tests: tests/story.test.mjs (scripted wins for all 3, fail checks, unlock/save rules) in npm test; browser flow scripts/flows/story.mjs (ctl run story) plays each mission to a win, checks each fail state, the briefing pause and the header/pill clearance at 844x390, 750x342, 1366x768.
-- Not done yet from the roadmap: missions 4-6 of The Pack Road, briefing art, campaign stars / bonus objectives.
+- Phones: the 6 story missions are a 2-column grid of short-name tiles (full name in the tooltip and briefing).
+- Not done yet from the roadmap: briefing art.

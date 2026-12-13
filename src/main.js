@@ -435,11 +435,11 @@ const markTutorials = () => { const done = loadProgress().done; for (const m of 
   const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : ''; b.classList.toggle('done', done[m.id] != null); } };
 markTutorials();
 // Campaign > story chapter 1 "The Pack Road" (src/story.js): mission 1 open, each win unlocks the next; a briefing shows before play
-const STORY_BTN = { 1: 'btn-storyone', 2: 'btn-storytwo', 3: 'btn-storythree' };
+const STORY_BTN = { 1: 'btn-storyone', 2: 'btn-storytwo', 3: 'btn-storythree', 4: 'btn-storyfour', 5: 'btn-storyfive', 6: 'btn-storysix' };
 const markStory = () => { const done = loadStory().done; for (const m of STORY) { const b = $(STORY_BTN[m.id]); if (!b) continue; const open = storyOpen(m.id);
   b.onclick = () => { if (storyOpen(m.id)) startGame({ story: m.id, sp: { civ: $('civ').value } }); };
   b.classList.toggle('locked', !open); b.setAttribute('aria-disabled', open ? 'false' : 'true'); b.classList.toggle('done', done[m.id] != null);
-  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : open ? '' : '🔒 Win mission ' + (m.id - 1) + ' first'; } };
+  const k = b.querySelector('.tdone'); if (k) k.textContent = done[m.id] != null ? '✓ Done' : open ? 'Open' : '🔒 Win mission ' + (m.id - 1) + ' first'; b.title = m.title + (open ? '' : ' (win mission ' + (m.id - 1) + ' first)'); } };
 markStory();
 // Skirmish difficulty (remembered; Normal is the scored default)
 $('ai-diff').innerHTML = Object.entries(DIFFICULTIES).map(([k, d]) => '<option value="' + k + '" title="' + d.desc + '">' + d.name + '</option>').join('');

@@ -9,7 +9,7 @@ import * as KN from './kennel.js';
 import { CIVS } from './civs.js';
 const $ = id => document.getElementById(id);
 const PAGES = ['home', 'setup', 'store', 'settings'];
-const MODES = { campaign: { title: '📜 Campaign', step: 'Choose your clan, then a tutorial or scenario' }, skirmish: { title: '⚔ Skirmish', step: 'Choose your clan and your opponent' },
+const MODES = { campaign: { title: '📜 Campaign', step: 'Choose your clan, then a story mission, tutorial or scenario' }, skirmish: { title: '⚔ Skirmish', step: 'Choose your clan and your opponent' },
   multiplayer: { title: '🌐 Multiplayer', step: 'Choose your clan, then host or join a 1v1' } };
 const STAB_ICON = { tier: 'wallet', shop: 'cosmetics', kennel: 'effects' }; // pixel-art tab icons (art/menu, shown with body.menu-art)
 const STORE_TABS = { tier: 'Free & tier unlocks', shop: '🦴 Kibble shop', kennel: 'Kennel rewards' }; // shop = the $KIBBLE panel's shop, moved here unchanged (src/kibble-ui.js renderShop)
